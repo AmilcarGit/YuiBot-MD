@@ -46,6 +46,26 @@ export async function conectar(opciones) {
     }, 3000)
   }
 
+  // Vigilante: si WhatsApp deja de entregar mensajes sin avisar (conexión "zombi"), se detecta con un ping y se reconecta solo.
+  const vida = { mensajes: 0, fallos: 0, reloj: null, ultimo: Date.now() }
+  sock.ev.on('messages.upsert', () => { vida.mensajes++; vida.ultimo = Date.now(); vida.fallos = 0 })
+  const vigilar = () => {
+    clearInterval(vida.reloj)
+    vida.reloj = setInterval(async () => {
+      try {
+        if (typeof sock.query !== 'function') return
+        await sock.query({ tag: 'iq', attrs: { to: '@s.whatsapp.net', type: 'get', xmlns: 'w:p' }, content: [{ tag: 'ping', attrs: {} }] }, 20000)
+        vida.fallos = 0
+        console.log(`💓 ${ajustes.nombre} activo (${carpeta.split(/[\\/]/).pop()}): ${vida.mensajes} mensajes recibidos`)
+      } catch (error) {
+        vida.fallos++
+        console.error(`Vigilante: sin respuesta de WhatsApp (${vida.fallos}/2): ${error.message}`)
+        if (vida.fallos >= 2) { clearInterval(vida.reloj); try { sock.end(new Error('Conexión sin respuesta')) } catch { /* ya cerrada */ } }
+      }
+    }, 5 * 60 * 1000)
+    vida.reloj.unref?.()
+  }
+
   const terminar = () => (alSalir ? alSalir() : process.exit(1))
 
   sock.ev.on('creds.update', saveCreds)
@@ -56,10 +76,12 @@ export async function conectar(opciones) {
     if (connection === 'open') {
       console.log(`${ajustes.nombre} conectado (${carpeta})`)
       estado.intentos = 0
+      vigilar()
       alAbrir?.(sock)
       return
     }
     if (connection !== 'close') return
+    clearInterval(vida.reloj)
 
     const codigo = lastDisconnect?.error?.output?.statusCode
     console.log(`Conexión cerrada (${codigo ?? 'sin código'}): ${lastDisconnect?.error?.message || ''}`.trim())
