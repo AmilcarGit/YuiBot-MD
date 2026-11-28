@@ -12,6 +12,7 @@ export default {
       '',
       '• Las monedas y el XP son solo del juego, no valen dinero.',
       '• Nada de spam, trampas ni acoso: se bloquea.',
+      '• Los stickers con sonido (.saudio) se publican en la comunidad de Yui.',
       '• Lo que descargues es tu responsabilidad.',
       '• Guardamos solo datos de juego y puedes pedir que se borren.',
       '',

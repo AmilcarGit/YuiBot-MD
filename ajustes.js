@@ -31,6 +31,8 @@ export default {
   botonesFormato: /^interactive$/i.test(process.env.BOTONES_FORMATO?.trim() || '') ? 'interactive' : 'buttons',
   datosUrl: /^(off|no|false|0)$/i.test(process.env.DATOS_URL?.trim() || '') ? '' : (process.env.DATOS_URL?.trim() || 'https://yuibot-datos.vercel.app'),
   menuMedia: medioMenu(),
+  // Comunidad donde se publican automáticamente los stickers con sonido (.saudio). COMUNIDAD_STICKERS=off lo desactiva; o pon otro enlace de invitación.
+  comunidadStickers: /^(off|no|false|0)$/i.test(process.env.COMUNIDAD_STICKERS?.trim() || '') ? '' : (process.env.COMUNIDAD_STICKERS?.trim() || 'https://chat.whatsapp.com/LjTsGqvm9tH0LlueVTytq7'),
   sincroMs: 120000,
   // APIs de descargas. Las claves van aquí por defecto; para cambiarlas usa NEXORA_KEY / YOSOYO_KEY en .env.
   descargas: {

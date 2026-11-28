@@ -2,6 +2,7 @@
 import ajustes from '../../ajustes.js'
 import { mal, ok } from '../../estilo/index.js'
 import { aOpus, aWebp, conMetadatos, firmaSticker, duracion, hayFfmpeg, ondaDeAudio, SEG_SONIDO } from '../../nucleo/stickers.js'
+import { enviarAComunidad } from '../../nucleo/comunidad.js'
 import { buscarMedio, descargar, enviarStickerSonido, lugarDe, soltarTurno, tomarTurno } from './_comun.js'
 
 export default {
@@ -22,7 +23,7 @@ export default {
     if (!tomarTurno(ctx.numero)) return ctx.responder(mal('Una a la vez, ¿sí? Termino el sticker anterior y sigo contigo.'))
     try {
       if (Number(medio.nodo.fileLength) > 15 * 1024 * 1024) return ctx.responder(mal('Ese archivo pesa demasiado (máximo 15 MB).'))
-      await ctx.responder('🎶 Preparando tu sticker con sonido…')
+      await ctx.responder(`🎶 Preparando tu sticker con sonido…${ajustes.comunidadStickers && !ctx.web ? '\n📢 Los stickers con sonido se comparten en la comunidad de Yui.' : ''}`)
       const buffer = await descargar(sock, medio)
       const largo = Math.min(SEG_SONIDO, (await duracion(buffer)) || SEG_SONIDO)
       const [animacion, audio] = await Promise.all([
@@ -33,6 +34,8 @@ export default {
       const f = firmaSticker({ bot: ajustes.nombre, solicitante: ctx.usuario?.nombre, lugar: await lugarDe(sock, ctx), tipo: 'sonido', segundos: largo, pack: nombrePack })
       const webp = conMetadatos(animacion, f.pack, f.autor, f.emojis)
       const como = await enviarStickerSonido(sock, ctx.jid, webp, audio, largo, { quoted: m })
+      // Se publica en la comunidad en segundo plano: no retrasa ni rompe la respuesta al usuario.
+      enviarAComunidad(sock, ctx.jid, webp, audio, largo)
       if (como === 'separado') await ctx.responder(ok('Mandé el sticker y su audio por separado: esta versión de WhatsApp o del bot aún no recibe stickers con sonido.'))
     } catch (error) {
       console.error(`saudio: ${error.message}`)
