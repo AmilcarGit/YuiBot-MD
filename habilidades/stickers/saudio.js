@@ -1,9 +1,35 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import ajustes from '../../ajustes.js'
-import { mal, ok } from '../../estilo/index.js'
+import { caja, firma, mal, ok, temaActivo } from '../../estilo/index.js'
 import { aOpus, aWebp, conMetadatos, firmaSticker, duracion, hayFfmpeg, ondaDeAudio, solicitanteDe, SEG_SONIDO, SEG_HD } from '../../nucleo/stickers.js'
 import { enviarAComunidad } from '../../nucleo/comunidad.js'
 import { buscarMedio, descargar, enviarStickerSonido, lugarDe, soltarTurno, tomarTurno } from './_comun.js'
+
+/** Guía de uso con el estilo de la temporada (marco, adornos y firma del tema activo). */
+export function guiaSaudio(p = '.') {
+  const t = temaActivo().emojis
+  return caja('Sticker con sonido', [
+    '',
+    `${t.item} Responde a un *video* o a un *audio* con ${p}saudio`,
+    '',
+    '🎬 Video › se mueve y suena con su audio',
+    '🎤 Nota de voz › una onda baila con el sonido',
+    `⏱️ Hasta ${SEG_SONIDO} s (${SEG_HD} s en hd) · cuadrado, recortado solo`,
+    '🔊 El volumen sale siempre al máximo',
+    '',
+    '✨ *Extras* (juntos y en cualquier orden)',
+    `${t.item} ${p}saudio hd › máxima nitidez`,
+    `${t.item} ${p}saudio completo › sin recortar`,
+    `${t.item} ${p}saudio "tu texto" › texto encima`,
+    `${t.item} ${p}saudio 5-12 › del segundo 5 al 12`,
+    `${t.item} ${p}saudio rapido · lento › velocidad`,
+    `${t.item} ${p}saudio rebote › ida y vuelta`,
+    `${t.item} ${p}saudio MiPack › nombre del pack`,
+    '',
+    `💡 Ejemplo: ${p}saudio hd "hola" 3-10`,
+    firma()
+  ], { emoji: '🎶' })
+}
 
 /**
  * Opciones de .saudio (en cualquier orden): completo · hd · rapido · lento · rebote · 5-12 (tramo en segundos) · "texto".
@@ -43,9 +69,7 @@ export default {
     const medio = buscarMedio(m, ctx.jid)
     const esAudio = medio?.tipo === 'audioMessage' || /^audio\//.test(medio?.nodo?.mimetype || '')
     const esVideo = medio?.tipo === 'videoMessage' || /^video\//.test(medio?.nodo?.mimetype || '')
-    if (!esAudio && !esVideo) {
-      return ctx.responder(mal(`Responde a un video o a un audio con ${ctx.prefijo}saudio.\n• Video: el sticker se mueve y suena con su audio.\n• Audio o nota de voz: el sticker es una onda que baila con el sonido.\nDuran hasta ${SEG_SONIDO} segundos y se recortan en cuadrado (usa ${ctx.prefijo}saudio completo para no recortar o ${ctx.prefijo}saudio hd para la máxima nitidez).\n✨ Extras: ${ctx.prefijo}saudio "tu texto" · 5-12 (tramo) · rapido · lento · rebote. Ej: ${ctx.prefijo}saudio hd "hola" 3-10`))
-    }
+    if (!esAudio && !esVideo) return ctx.responder(guiaSaudio(ctx.prefijo))
     const op = leerOpciones(ctx.args)
     if (op.error) return ctx.responder(mal(op.error))
     const { completo, hd, velocidad, rebote, texto, nombrePack } = op

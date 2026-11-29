@@ -77,3 +77,13 @@ test('audio con rebote dura el doble que su mitad y un video sin audio avisa cla
   assert.ok(d > 3 && d <= 4.3, `dura ${d}`)
   await assert.rejects(aOpus(sinAudio(), 2), /No encontré audio/)
 })
+
+test('guía de .saudio: usa el estilo del tema, muestra los extras y los segundos reales', async () => {
+  const { guiaSaudio } = await import('../habilidades/stickers/saudio.js')
+  const { SEG_SONIDO, SEG_HD } = await import('../nucleo/stickers.js')
+  const g = guiaSaudio('.')
+  for (const t of [/Sticker con sonido/, /\.saudio hd/, /"tu texto"/, /5-12/, /rebote/, /MiPack/, /máximo/]) assert.match(g, t)
+  assert.match(g, new RegExp(`Hasta ${SEG_SONIDO} s`))
+  assert.match(g, new RegExp(`${SEG_HD} s en hd`))
+  assert.doesNotMatch(g, /15 segundos/)
+})
