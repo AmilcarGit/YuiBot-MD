@@ -10,8 +10,8 @@ const LADO = 512
 const MAX_FIJO = 300 * 1024
 const MAX_ANIMADO = 950 * 1024
 export const SEG_MAX = 8
-export const SEG_HD = 10 // el modo HD prioriza nitidez: dura menos para que quepa con más calidad
-export const SEG_SONIDO = 15 // los stickers con sonido pueden durar más; pesan más, así que se baja fps/calidad hasta que quepan
+export const SEG_HD = 20 // el modo HD prioriza nitidez: dura menos para que quepa con más calidad
+export const SEG_SONIDO = 30 // duración máxima del sticker con sonido; si no cabe en el peso de WhatsApp se baja calidad y detalle antes de acortarlo
 
 /** Última línea útil de lo que dijo ffmpeg (en vez del comando completo, que no le sirve a nadie). */
 const motivoFfmpeg = stderr => {
@@ -76,8 +76,9 @@ export function solicitanteDe(ctx, m) {
 }
 
 // Escaleras de calidad (fps, calidad WebP): se prueba de la mejor a la peor hasta que el sticker quepa.
-const ESCALERA = [[20, 70], [15, 65], [15, 55], [12, 48], [10, 40], [8, 32], [6, 24], [5, 16], [4, 10]]
-const ESCALERA_HD = [[24, 92], [20, 84], [20, 74], [15, 68], [15, 58], [12, 50], [10, 42], [8, 32], [6, 24], [5, 16], [4, 10]]
+// (fps, calidad, lado): cuando bajar calidad no basta, se baja el detalle (lado) en vez de recortar el sticker: el lienzo sigue siendo 512×512.
+const ESCALERA = [[20, 70, 512], [15, 65, 512], [15, 55, 512], [12, 48, 512], [10, 42, 512], [10, 40, 448], [8, 36, 384], [8, 30, 384], [6, 28, 320], [6, 22, 320], [5, 16, 320], [4, 10, 288]]
+const ESCALERA_HD = [[24, 92, 512], [20, 84, 512], [20, 74, 512], [15, 68, 512], [15, 58, 512], [12, 50, 512], [10, 44, 512], [10, 40, 448], [8, 34, 384], [6, 28, 320], [5, 18, 320], [4, 10, 288]]
 const LIMITE_MS = 110000
 
 /**
@@ -96,14 +97,16 @@ export async function aWebp(buffer, { animado = false, modo = 'completo', segund
     const inicio = Date.now()
     const dt = filtroTexto(dir, texto)
     const velo = velocidad > 0 && velocidad !== 1 ? `setpts=PTS/${velocidad},` : ''
-    const intentar = async (largo, fps, q) => {
+    const intentar = async (largo, fps, q, lado = LADO) => {
+      // Menos detalle: se reduce y se vuelve a ampliar a 512×512 (pesa mucho menos y el sticker conserva su tamaño).
+      const suave = lado < LADO ? `scale=${lado}:${lado}:flags=area,scale=${LADO}:${LADO}:flags=bicubic` : ''
       // Con rebote la animación es ida + vuelta: se lee solo la mitad de lo que dura el resultado.
       const fuente = rebote && !filtro ? ['-t', String(Math.round((largo / 2) * velocidad * 100) / 100)] : []
       const base = ['-y', '-hide_banner', '-loglevel', 'error', ...(entrada || [...(desde > 0 ? ['-ss', String(desde)] : []), ...fuente, '-i', origen])]
-      const cadena = `${velo}${animado ? `fps=${fps},` : ''}${ajuste(modo)},${dt ? `${dt},` : ''}format=rgba`
+      const cadena = `${velo}${animado ? `fps=${fps},` : ''}${ajuste(modo)},${suave ? `${suave},` : ''}${dt ? `${dt},` : ''}format=rgba`
       const conRebote = `[0:v]${cadena},split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0`
       const args = filtro
-        ? [...base, '-filter_complex', `${filtro}${dt ? `,${dt}` : ''}`.replaceAll('{fps}', String(fps)), '-t', String(largo), '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', salida]
+        ? [...base, '-filter_complex', `${filtro}${suave ? `,${suave}` : ''}${dt ? `,${dt}` : ''}`.replaceAll('{fps}', String(fps)), '-t', String(largo), '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', salida]
         : animado && rebote
           ? [...base, '-filter_complex', conRebote, '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', '-preset', 'default', salida]
           : animado
@@ -119,7 +122,7 @@ export async function aWebp(buffer, { animado = false, modo = 'completo', segund
     // 1) Se mide con un trozo de 2 s cuánto pesaría cada nivel de calidad y se elige el mejor que quepa.
     //    Si ni el más bajo cabe, se calcula cuánto hay que acortar. 2) Se codifica de verdad y se comprueba el peso real.
     const muestra = Math.min(2, segundos)
-    const estimar = async (fps, q) => ((await intentar(muestra, fps, q)).length * segundos) / muestra
+    const estimar = async (fps, q, lado) => ((await intentar(muestra, fps, q, lado)).length * segundos) / muestra
     let nivel = escalera.length - 1
     let largo = segundos
     for (let i = 0; i < escalera.length; i++) {
