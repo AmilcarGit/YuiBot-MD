@@ -70,3 +70,19 @@ test('si la IA falla avisa y no gasta cupo', async () => {
 test('las reglas cubren lo esencial', () => {
   for (const t of [/ilegal/, /menores/, /contraseñas/, /por día/, /iaborrar/]) assert.match(REGLAS_IA, t)
 })
+
+test('sub-bots: la IA y las reglas usan el nombre propio del bot y cada bot guarda su charla', async () => {
+  const { sistemaDe, reglasDe, conNombre } = await import('../nucleo/charla.js')
+  assert.match(sistemaDe('Nube'), /Eres Nube/)
+  assert.doesNotMatch(reglasDe('Nube'), /\bYui\b/)
+  assert.equal(conNombre('Hola Yui', undefined), 'Hola Yui')
+  const { ctx } = crear({ nombreBot: 'Nube' })
+  estado(ctx.usuario).acepto = 1
+  let visto
+  await charlaLibre(ctx, { ia: async (t, o) => { visto = o; return 'ok' }, ahora: 8e12 })
+  assert.match(visto.sistema, /Eres Nube/)
+  // otro bot (nombre distinto) con el mismo usuario no hereda el historial
+  const otro = crear({ nombreBot: 'Yui', numero: ctx.numero, usuario: ctx.usuario })
+  await charlaLibre(otro.ctx, { ia: async (t, o) => { visto = o; return 'ok2' }, ahora: 8e12 + 9000 })
+  assert.equal(visto.historial.length, 0)
+})

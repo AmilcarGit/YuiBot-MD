@@ -7,7 +7,8 @@ import { usuario, chat, moverUsuario, todosUsuarios } from './memoria.js'
 import { encolar } from './cola.js'
 import { aBotonesWa, textoAlterno } from './botones.js'
 import { vigilar } from './guardia.js'
-import { nombreDe, prefijosDe } from './subbots.js'
+import { esSubbot, nombreDe, prefijosDe } from './subbots.js'
+import { decidirResponsable } from './responsable.js'
 import { charlaLibre } from './charla.js'
 import { ganarXp } from './juego.js'
 import { extraerTexto, soloNumero } from './utiles.js'
@@ -78,16 +79,17 @@ export async function procesar(sock, { messages, type }) {
   await Promise.all(messages.map(m => atender(sock, m).catch(error => console.error(error))))
 }
 
-// Ids de mensajes ya atendidos: WhatsApp a veces entrega el mismo mensaje varias veces (reconexiones) y no debe responderse dos veces.
-const atendidos = new Set()
+// Ids de mensajes ya atendidos por cada conexión: WhatsApp a veces entrega el mismo mensaje varias veces (reconexiones) y no debe responderse dos veces.
+const atendidosPor = new WeakMap()
 
 async function atender(sock, m) {
   if (!m.message) return
   if (m.key?.id) {
     const clave = `${m.key.remoteJid}:${m.key.id}`
-    if (atendidos.has(clave)) return
-    atendidos.add(clave)
-    if (atendidos.size > 2000) atendidos.delete(atendidos.values().next().value)
+    const vistos = atendidosPor.get(sock) || atendidosPor.set(sock, new Set()).get(sock)
+    if (vistos.has(clave)) return
+    vistos.add(clave)
+    if (vistos.size > 2000) vistos.delete(vistos.values().next().value)
   }
   // El número vinculado también puede usar el bot: lo que escribe desde su teléfono con el prefijo es un comando suyo (y es dueño).
   const propio = Boolean(m.key.fromMe)
@@ -97,6 +99,13 @@ async function atender(sock, m) {
   if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter')) return
 
   const grupo = jid.endsWith('@g.us')
+  // Varios bots (principal + sub-bots) en el mismo grupo reciben el mismo mensaje: solo uno responde.
+  let soloComando = false
+  if (grupo && m.key.id) {
+    const decision = await decidirResponsable({ clave: `${jid}:${m.key.id}`, esPrincipal: !esSubbot(sock), prefijos: prefijosDe(sock), texto: extraerTexto(m) || '' })
+    if (decision === 'ignorar') return
+    soloComando = decision === 'comando'
+  }
   const origen = propio ? String(sock.user?.id || '').replace(/:\d+(?=@)/, '') : grupo ? m.key.participant : jid
   if (!origen) return
 
@@ -164,15 +173,17 @@ async function atender(sock, m) {
     })
   }
 
-  u.mensajes++
-  if (Date.now() - u.ultimoXp > 10000) {
-    u.ultimoXp = Date.now()
-    if (ganarXp(u, 6) && u.registrado) {
-      await ctx.responder(ok(dice('nivelUp', { nombre: u.nombre, nivel: u.nivel })))
+  if (!soloComando) {
+    u.mensajes++
+    if (Date.now() - u.ultimoXp > 10000) {
+      u.ultimoXp = Date.now()
+      if (ganarXp(u, 6) && u.registrado) {
+        await ctx.responder(ok(dice('nivelUp', { nombre: u.nombre, nivel: u.nivel })))
+      }
     }
-  }
 
-  if (await vigilar(ctx)) return
+    if (await vigilar(ctx)) return
+  }
 
   const prefijo = prefijosDe(sock).find(p => texto.startsWith(p))
   if (!prefijo) {

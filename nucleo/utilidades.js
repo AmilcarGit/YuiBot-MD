@@ -30,7 +30,7 @@ async function pollinationsPost(mensajes) {
 
 export async function preguntarIA(pregunta, { sistema = PERSONALIDAD, historial = [] } = {}) {
   const texto = String(pregunta).slice(0, MAX_PREGUNTA)
-  const previo = historial.length ? historial.map(h => `${h.de === 'yui' ? 'Yui' : 'Usuario'}: ${h.texto}`).join('\n') + '\n' : ''
+  const previo = historial.length ? historial.map(h => `${h.de === 'yui' ? 'Asistente' : 'Usuario'}: ${h.texto}`).join('\n') + '\n' : ''
   const q = (previo ? `Conversación reciente:\n${previo}\nMensaje nuevo del usuario: ` : '') + texto
   const mensajes = [{ role: 'system', content: sistema }, ...historial.map(h => ({ role: h.de === 'yui' ? 'assistant' : 'user', content: h.texto })), { role: 'user', content: texto }]
   const intentos = [
