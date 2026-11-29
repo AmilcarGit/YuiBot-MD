@@ -41,6 +41,40 @@ export const ajuste = modo => (modo === 'recorte'
   ? `scale=${LADO}:${LADO}:force_original_aspect_ratio=increase:flags=lanczos,crop=${LADO}:${LADO}`
   : `scale=${LADO}:${LADO}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${LADO}:${LADO}:(ow-iw)/2:(oh-ih)/2:color=0x00000000`)
 
+const FUENTES = ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf']
+const fuenteTexto = () => FUENTES.find(f => fs.existsSync(f)) || ''
+
+/** Parte el texto en líneas cortas (cabe mejor en un sticker cuadrado). */
+export function partirTexto(texto, ancho = 16) {
+  const lineas = []
+  let actual = ''
+  for (const palabra of String(texto).replace(/\s+/g, ' ').trim().split(' ')) {
+    if (actual && (actual + ' ' + palabra).length > ancho) { lineas.push(actual); actual = palabra } else actual = actual ? `${actual} ${palabra}` : palabra
+  }
+  if (actual) lineas.push(actual)
+  return lineas.slice(0, 4)
+}
+
+/** Filtro drawtext con el texto abajo, blanco con borde negro. El texto va en un archivo para no tener que escapar nada. */
+function filtroTexto(dir, texto) {
+  const lineas = partirTexto(texto)
+  if (!lineas.length) return ''
+  const archivo = path.join(dir, 'texto.txt')
+  fs.writeFileSync(archivo, lineas.join('\n'))
+  const tam = lineas.length <= 1 ? 56 : lineas.length === 2 ? 48 : 40
+  const fuente = fuenteTexto()
+  const esc = r => r.replace(/\\/g, '/').replace(/:/g, '\\:')
+  return `drawtext=${fuente ? `fontfile='${esc(fuente)}':` : ''}textfile='${esc(archivo)}':fontcolor=white:borderw=4:bordercolor=black:fontsize=${tam}:line_spacing=6:x=(w-text_w)/2:y=h-text_h-28`
+}
+
+/** Quién pidió el sticker: su nombre registrado, si no su nombre de WhatsApp y, si tampoco, su número. */
+export function solicitanteDe(ctx, m) {
+  const nombre = String(ctx?.usuario?.nombre || '').trim() || String(m?.pushName || '').trim()
+  if (nombre) return nombre.slice(0, 30)
+  const n = String(ctx?.numero || '').replace(/\D/g, '')
+  return n ? `+${n}` : 'Usuario'
+}
+
 // Escaleras de calidad (fps, calidad WebP): se prueba de la mejor a la peor hasta que el sticker quepa.
 const ESCALERA = [[20, 70], [15, 65], [15, 55], [12, 48], [10, 40], [8, 32], [6, 24], [5, 16], [4, 10]]
 const ESCALERA_HD = [[24, 92], [20, 84], [20, 74], [15, 68], [15, 58], [12, 50], [10, 42], [8, 32], [6, 24], [5, 16], [4, 10]]
@@ -52,7 +86,7 @@ const LIMITE_MS = 110000
  * Animadas: prueba de mejor a peor calidad y, si ni así cabe, ACORTA el sticker en vez de fallar.
  * `calidad: 'hd'` busca la máxima nitidez (más fps y calidad); `info.segundos` devuelve la duración final usada.
  */
-export async function aWebp(buffer, { animado = false, modo = 'completo', segundos = SEG_MAX, filtro = null, entrada = null, calidad = 'normal', info = null } = {}) {
+export async function aWebp(buffer, { animado = false, modo = 'completo', segundos = SEG_MAX, filtro = null, entrada = null, calidad = 'normal', info = null, desde = 0, velocidad = 1, rebote = false, texto = '' } = {}) {
   return conTemporal(async dir => {
     const origen = path.join(dir, 'entrada')
     fs.writeFileSync(origen, buffer)
@@ -60,14 +94,21 @@ export async function aWebp(buffer, { animado = false, modo = 'completo', segund
     const maximo = animado ? MAX_ANIMADO : MAX_FIJO
     const escalera = calidad === 'hd' ? ESCALERA_HD : ESCALERA
     const inicio = Date.now()
+    const dt = filtroTexto(dir, texto)
+    const velo = velocidad > 0 && velocidad !== 1 ? `setpts=PTS/${velocidad},` : ''
     const intentar = async (largo, fps, q) => {
-      const base = ['-y', '-hide_banner', '-loglevel', 'error', ...(entrada || ['-i', origen])]
-      const cadena = filtro ? `${filtro},format=rgba` : `${animado ? `fps=${fps},` : ''}${ajuste(modo)},format=rgba`
+      // Con rebote la animación es ida + vuelta: se lee solo la mitad de lo que dura el resultado.
+      const fuente = rebote && !filtro ? ['-t', String(Math.round((largo / 2) * velocidad * 100) / 100)] : []
+      const base = ['-y', '-hide_banner', '-loglevel', 'error', ...(entrada || [...(desde > 0 ? ['-ss', String(desde)] : []), ...fuente, '-i', origen])]
+      const cadena = `${velo}${animado ? `fps=${fps},` : ''}${ajuste(modo)},${dt ? `${dt},` : ''}format=rgba`
+      const conRebote = `[0:v]${cadena},split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0`
       const args = filtro
-        ? [...base, '-filter_complex', filtro.replaceAll('{fps}', String(fps)), '-t', String(largo), '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', salida]
-        : animado
-          ? [...base, '-t', String(largo), '-vf', cadena, '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', '-preset', 'default', salida]
-          : [...base, '-frames:v', '1', '-vf', cadena, '-an', '-c:v', 'libwebp', '-q:v', String(q), '-compression_level', '6', '-preset', 'picture', salida]
+        ? [...base, '-filter_complex', `${filtro}${dt ? `,${dt}` : ''}`.replaceAll('{fps}', String(fps)), '-t', String(largo), '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', salida]
+        : animado && rebote
+          ? [...base, '-filter_complex', conRebote, '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', '-preset', 'default', salida]
+          : animado
+            ? [...base, '-t', String(largo), '-vf', cadena, '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', '-preset', 'default', salida]
+            : [...base, '-frames:v', '1', '-vf', cadena, '-an', '-c:v', 'libwebp', '-q:v', String(q), '-compression_level', '6', '-preset', 'picture', salida]
       await ejecutar('ffmpeg', args)
       return fs.readFileSync(salida)
     }
@@ -102,12 +143,31 @@ export async function aWebp(buffer, { animado = false, modo = 'completo', segund
 }
 
 /** Audio (o el audio de un video) → Opus en OGG, listo para el sticker con sonido. */
-export async function aOpus(buffer, segundos = SEG_MAX, kbps = 48) {
+export async function aOpus(buffer, segundos = SEG_MAX, kbps = 48, { desde = 0, velocidad = 1, rebote = false, volumen = true } = {}) {
   return conTemporal(async dir => {
     const origen = path.join(dir, 'entrada'); const salida = path.join(dir, 'audio.ogg')
     fs.writeFileSync(origen, buffer)
-    await ejecutar('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', origen, '-vn', '-t', String(segundos), '-ar', '48000', '-ac', '1',
-      '-c:a', 'libopus', '-b:a', `${kbps}k`, '-vbr', 'on', '-compression_level', '10', '-frame_duration', '20', '-avoid_negative_ts', 'make_zero', salida])
+    const filtros = []
+    // atempo solo admite 0.5–2 por etapa.
+    let v = velocidad
+    while (v > 2) { filtros.push('atempo=2'); v /= 2 }
+    while (v < 0.5) { filtros.push('atempo=0.5'); v /= 0.5 }
+    if (v !== 1) filtros.push(`atempo=${v}`)
+    // Volumen al máximo sin que se distorsione: se normaliza a un nivel muy alto y un limitador corta los picos.
+    if (volumen) filtros.push('loudnorm=I=-9:TP=-1:LRA=7', 'alimiter=limit=0.96')
+    const cadena = filtros.join(',')
+    const fuente = rebote ? ['-t', String(Math.round((segundos / 2) * velocidad * 100) / 100)] : []
+    const entradaArgs = [...(desde > 0 ? ['-ss', String(desde)] : []), ...fuente, '-i', origen]
+    const filtroArgs = rebote
+      ? ['-filter_complex', `[0:a]${cadena ? `${cadena},` : ''}asplit[a][b];[b]areverse[r];[a][r]concat=n=2:v=0:a=1[o]`, '-map', '[o]']
+      : cadena ? ['-af', cadena] : []
+    try {
+      await ejecutar('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', ...entradaArgs, '-vn', ...filtroArgs, '-t', String(segundos), '-ar', '48000', '-ac', '1',
+        '-c:a', 'libopus', '-b:a', `${kbps}k`, '-vbr', 'on', '-compression_level', '10', '-frame_duration', '20', '-avoid_negative_ts', 'make_zero', salida])
+    } catch (error) {
+      if (/does not contain any stream|matches no streams|Stream map|no audio/i.test(`${error.stderr} ${error.message}`)) throw new Error('No encontré audio en ese archivo.')
+      throw error
+    }
     const datos = fs.readFileSync(salida)
     if (!datos.length) throw new Error('No encontré audio en ese archivo.')
     return datos
@@ -126,8 +186,12 @@ export async function duracion(buffer) {
 
 /** Animación hecha con la onda del audio: para los stickers con sonido que parten de un audio sin imagen. */
 export function ondaDeAudio(buffer, segundos = SEG_MAX, extra = {}) {
-  const filtro = '[0:a]showwaves=s=512x512:mode=cline:rate={fps}:colors=0xff69b4|0xc9a4ff[w];[w]colorkey=0x000000:0.12:0.0[k];color=c=0x331a31:s=512x512:r={fps}[bg];[bg][k]overlay=shortest=1,format=rgba'
-  return aWebp(buffer, { animado: true, filtro, segundos, ...extra })
+  const v = extra.velocidad > 0 ? extra.velocidad : 1
+  // La onda se dibuja del audio ya acelerado/frenado y normalizado, para que coincida con lo que se oye.
+  const previo = v !== 1 ? `atempo=${Math.min(2, Math.max(0.5, v))},` : ''
+  const filtro = `[0:a]${previo}showwaves=s=512x512:mode=cline:rate={fps}:colors=0xff69b4|0xc9a4ff[w];[w]colorkey=0x000000:0.12:0.0[k];color=c=0x331a31:s=512x512:r={fps}[bg];[bg][k]overlay=shortest=1,format=rgba`
+  const { velocidad, rebote, ...resto } = extra
+  return aWebp(buffer, { animado: true, filtro, segundos, ...resto })
 }
 
 // ── Metadatos (nombre del paquete y autor) dentro del WebP ───────────────────
@@ -231,7 +295,8 @@ export function firmaSticker({ bot, creador = 'AmilcarGit', solicitante, lugar =
   ].filter(Boolean)
   return {
     pack: pack ? `${adorno[0]} ${pack} ${adorno[0]}` : lineas.join('\n'),
-    autor: autor || `👑 ${creador} ✓`,
+    // Con nombre de pack propio el recuadro no se muestra: el solicitante pasa a la línea del autor.
+    autor: autor || (pack ? cortar(`👤 ${solicitante || 'Usuario'} · 👑 ${creador}`, 64) : `👑 ${creador} ✓`),
     emojis: adorno
   }
 }

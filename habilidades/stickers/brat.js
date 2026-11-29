@@ -4,13 +4,13 @@ import ajustes from '../../ajustes.js'
 import { mal } from '../../estilo/index.js'
 import { lienzo } from '../../nucleo/delirius.js'
 import { motivo } from '../../nucleo/descargas.js'
-import { aWebp, conMetadatos, firmaSticker, hayFfmpeg } from '../../nucleo/stickers.js'
+import { solicitanteDe, aWebp, conMetadatos, firmaSticker, hayFfmpeg } from '../../nucleo/stickers.js'
 
 export const MAX_TEXTO = 120
 export async function stickerDeTexto(ctx, ruta, animado) {
   const { buffer } = await lienzo(ruta, { text: ctx.args.join(' ').trim() })
   const webp = await aWebp(buffer, { animado, segundos: 6 })
-  const f = firmaSticker({ bot: ajustes.nombre, solicitante: ctx.usuario?.nombre, tipo: animado ? 'animado' : 'sticker', segundos: animado ? 6 : null })
+  const f = firmaSticker({ bot: ajustes.nombre, solicitante: solicitanteDe(ctx, ctx.m), tipo: animado ? 'animado' : 'sticker', segundos: animado ? 6 : null })
   return conMetadatos(webp, f.pack, f.autor, f.emojis)
 }
 
