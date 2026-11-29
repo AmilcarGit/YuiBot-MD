@@ -75,13 +75,19 @@ export default {
       const detalle = {}
       const calidad = hd ? 'hd' : 'normal'
       const opcionesVideo = { calidad, info: detalle, desde, velocidad, texto }
-      const animacion = esVideo
-        // Cuadrado desde el centro (llena todo el sticker); con "completo" se ve el video entero con bordes.
-        ? await aWebp(buffer, { animado: true, segundos: pedido, modo: completo ? 'completo' : 'recorte', rebote, ...opcionesVideo })
-        : await ondaDeAudio(buffer, pedido, opcionesVideo)
+      const t0 = Date.now()
+      const hacerAudio = largo => aOpus(buffer, largo, hd ? 64 : 48, { desde, velocidad, rebote: rebote && esVideo })
+      // El audio se prepara a la vez que la imagen (no uno después del otro). Solo si la imagen tuvo que acortarse se rehace el audio.
+      const [animacion, audioInicial] = await Promise.all([
+        esVideo
+          // Cuadrado desde el centro (llena todo el sticker); con "completo" se ve el video entero con bordes.
+          ? aWebp(buffer, { animado: true, segundos: pedido, modo: completo ? 'completo' : 'recorte', rebote, ...opcionesVideo })
+          : ondaDeAudio(buffer, pedido, opcionesVideo),
+        hacerAudio(pedido)
+      ])
       const largo = detalle.segundos || pedido
-      // Audio siempre al máximo volumen (normalizado y sin distorsión).
-      const audio = await aOpus(buffer, largo, hd ? 64 : 48, { desde, velocidad, rebote: rebote && esVideo })
+      const audio = largo < pedido - 0.05 ? await hacerAudio(largo) : audioInicial
+      console.log(`saudio: ${Math.round(largo)} s en ${Math.round((Date.now() - t0) / 100) / 10} s (${Math.round(animacion.length / 1024)} KB)`)
       const f = firmaSticker({ bot: ajustes.nombre, solicitante: solicitanteDe(ctx, m), lugar: await lugarDe(sock, ctx), tipo: 'sonido', segundos: largo, pack: nombrePack })
       const webp = conMetadatos(animacion, f.pack, f.autor, f.emojis)
       const como = await enviarStickerSonido(sock, ctx.jid, webp, audio, largo, { quoted: m })

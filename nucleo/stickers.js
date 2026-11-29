@@ -81,13 +81,25 @@ const ESCALERA = [[20, 70, 512], [15, 65, 512], [15, 55, 512], [12, 48, 512], [1
 const ESCALERA_HD = [[24, 92, 512], [20, 84, 512], [20, 74, 512], [15, 68, 512], [15, 58, 512], [12, 50, 512], [10, 44, 512], [10, 40, 448], [8, 34, 384], [6, 28, 320], [5, 18, 320], [4, 10, 288]]
 const LIMITE_MS = 110000
 
+// Cuántos stickers animados se preparan a la vez: más que los núcleos del servidor solo hace que todos tarden más.
+const CUPOS = Math.max(1, Math.min(3, Number(process.env.STICKERS_SIMULTANEOS) || os.cpus().length))
+let activos = 0
+const espera = []
+const conCupo = async tarea => {
+  if (activos >= CUPOS) await new Promise(r => espera.push(r))
+  activos++
+  try { return await tarea() } finally { activos--; espera.shift()?.() }
+}
+
 /**
  * Imagen fija o animación (video/GIF) → WebP.
  * Fijas: baja la calidad hasta que pese lo que WhatsApp admite.
  * Animadas: prueba de mejor a peor calidad y, si ni así cabe, ACORTA el sticker en vez de fallar.
  * `calidad: 'hd'` busca la máxima nitidez (más fps y calidad); `info.segundos` devuelve la duración final usada.
  */
-export async function aWebp(buffer, { animado = false, modo = 'completo', segundos = SEG_MAX, filtro = null, entrada = null, calidad = 'normal', info = null, desde = 0, velocidad = 1, rebote = false, texto = '' } = {}) {
+export function aWebp(buffer, opciones = {}) { return opciones.animado ? conCupo(() => convertirAWebp(buffer, opciones)) : convertirAWebp(buffer, opciones) }
+
+async function convertirAWebp(buffer, { animado = false, modo = 'completo', segundos = SEG_MAX, filtro = null, entrada = null, calidad = 'normal', info = null, desde = 0, velocidad = 1, rebote = false, texto = '' } = {}) {
   return conTemporal(async dir => {
     const origen = path.join(dir, 'entrada')
     fs.writeFileSync(origen, buffer)
@@ -106,11 +118,11 @@ export async function aWebp(buffer, { animado = false, modo = 'completo', segund
       const cadena = `${velo}${animado ? `fps=${fps},` : ''}${ajuste(modo)},${suave ? `${suave},` : ''}${dt ? `${dt},` : ''}format=rgba`
       const conRebote = `[0:v]${cadena},split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0`
       const args = filtro
-        ? [...base, '-filter_complex', `${filtro}${suave ? `,${suave}` : ''}${dt ? `,${dt}` : ''}`.replaceAll('{fps}', String(fps)), '-t', String(largo), '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', salida]
+        ? [...base, '-filter_complex', `${filtro}${suave ? `,${suave}` : ''}${dt ? `,${dt}` : ''}`.replaceAll('{fps}', String(fps)), '-t', String(largo), '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '4', salida]
         : animado && rebote
-          ? [...base, '-filter_complex', conRebote, '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', '-preset', 'default', salida]
+          ? [...base, '-filter_complex', conRebote, '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '4', '-preset', 'default', salida]
           : animado
-            ? [...base, '-t', String(largo), '-vf', cadena, '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', '-preset', 'default', salida]
+            ? [...base, '-t', String(largo), '-vf', cadena, '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '4', '-preset', 'default', salida]
             : [...base, '-frames:v', '1', '-vf', cadena, '-an', '-c:v', 'libwebp', '-q:v', String(q), '-compression_level', '6', '-preset', 'picture', salida]
       await ejecutar('ffmpeg', args)
       return fs.readFileSync(salida)
@@ -123,13 +135,22 @@ export async function aWebp(buffer, { animado = false, modo = 'completo', segund
     //    Si ni el más bajo cabe, se calcula cuánto hay que acortar. 2) Se codifica de verdad y se comprueba el peso real.
     const muestra = Math.min(2, segundos)
     const estimar = async (fps, q, lado) => ((await intentar(muestra, fps, q, lado)).length * segundos) / muestra
-    let nivel = escalera.length - 1
+    // Búsqueda binaria sobre la escalera (el peso baja nivel a nivel): 1–5 pruebas en vez de hasta 12.
+    const cache = new Map()
+    const pesoDe = async i => { if (!cache.has(i)) cache.set(i, await estimar(...escalera[i])); return cache.get(i) }
+    const cabe = async i => (await pesoDe(i)) <= maximo * 0.92
+    const ultimo = escalera.length - 1
+    let nivel = ultimo
     let largo = segundos
-    for (let i = 0; i < escalera.length; i++) {
-      if (Date.now() - inicio > LIMITE_MS) break
-      const peso = await estimar(...escalera[i])
-      if (peso <= maximo * 0.92) { nivel = i; break }
-      if (i === escalera.length - 1) largo = Math.max(2, Math.floor(((segundos * maximo * 0.88) / peso) * 10) / 10)
+    if (await cabe(0)) nivel = 0
+    else if (!(await cabe(ultimo))) largo = Math.max(2, Math.floor(((segundos * maximo * 0.88) / (await pesoDe(ultimo))) * 10) / 10)
+    else {
+      let bajo = 1; let alto = ultimo // alto siempre cabe
+      while (bajo < alto) {
+        const medio = Math.floor((bajo + alto) / 2)
+        if (await cabe(medio)) alto = medio; else bajo = medio + 1
+      }
+      nivel = alto
     }
     for (let ronda = 0; ronda < 6; ronda++) {
       if (Date.now() - inicio > LIMITE_MS) throw new Error('El sticker tardó demasiado en prepararse. Prueba con un video más corto.')
