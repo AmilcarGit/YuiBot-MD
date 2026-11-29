@@ -23,7 +23,7 @@ export default {
         `🔑 ${codigo}`,
         '',
         'WhatsApp › Dispositivos vinculados › Vincular con el número de teléfono'
-      ]), [{ texto: '📡 Ver mi estado', cmd: 'mibot' }, { texto: '🎟️ Cupos', cmd: 'cupos' }])
+      ]), [{ texto: '📋 Copiar código', copiar: codigo }, { texto: '📡 Ver mi estado', cmd: 'mibot' }, { texto: '🎟️ Cupos', cmd: 'cupos' }])
     } catch (error) {
       await ctx.responder(mal(error.message))
     }

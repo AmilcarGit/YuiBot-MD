@@ -1,6 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 // Botones de respuesta rápida y menús desplegables. Se describen una sola vez, sin prefijo:
 //   { texto: '🪨 Piedra', cmd: 'ppt piedra' }
+//   { texto: '📋 Copiar código', copiar: 'ABC123' }   (botón que copia el texto al portapapeles)
 //   { texto: '📜 Comandos', secciones: [{ titulo: 'Economía', filas: [{ titulo: 'daily', descripcion: '…', cmd: 'daily' }] }] }
 // En WhatsApp se envían como botones nativos de Yui-Bails; en la web de Yui como botones de la página.
 // Al tocar uno, el id llega como texto (".ppt piedra") y pasa por el mismo camino que cualquier comando.
@@ -26,6 +27,8 @@ export function aBotonesWa(lista, prefijo) {
           rows: s.filas.slice(0, 10).map(f => ({ title: cortar(f.titulo, 24), description: cortar(f.descripcion, 72), id: `${prefijo}${f.cmd}` }))
         }))
       })
+    } else if (b.copiar) {
+      botones.push({ text: cortar(b.texto, 20), copy: String(b.copiar).slice(0, 200) })
     } else if (rapidos < 3) {
       rapidos++
       botones.push({ text: cortar(b.texto, 20), id: `${prefijo}${b.cmd}` })

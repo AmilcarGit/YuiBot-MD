@@ -59,3 +59,12 @@ test('el menú acepta enlace o archivo de imagen, GIF o video', async () => {
   assert.equal(adjuntoDe('media/no-existe.mp4'), null)
   assert.equal(adjuntoDe('https://x.test/pagina'), null)
 })
+
+test('botón de copiar: se envía como copy y no cuenta entre los 3 rápidos', () => {
+  const wa = aBotonesWa([
+    { texto: '📋 Copiar código', copiar: 'ABCD1234' },
+    { texto: 'Uno', cmd: 'uno' }, { texto: 'Dos', cmd: 'dos' }, { texto: 'Tres', cmd: 'tres' }
+  ], '.')
+  assert.deepEqual(wa[0], { text: '📋 Copiar código', copy: 'ABCD1234' })
+  assert.equal(wa.filter(b => b.id).length, 3)
+})
