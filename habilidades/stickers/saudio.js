@@ -9,25 +9,11 @@ import { buscarMedio, descargar, enviarStickerSonido, lugarDe, soltarTurno, toma
 export function guiaSaudio(p = '.') {
   const t = temaActivo().emojis
   return caja('Sticker con sonido', [
-    '',
-    `${t.item} Responde a un *video* o a un *audio* con ${p}saudio`,
-    '',
-    '🎬 Video › se mueve y suena con su audio',
-    '🎤 Nota de voz › una onda baila con el sonido',
-    `⏱️ Hasta ${SEG_SONIDO} s (${SEG_HD} s en hd) · cuadrado, recortado solo`,
-    '🔊 El volumen sale siempre al máximo',
-    '',
-    '✨ *Extras* (juntos y en cualquier orden)',
-    `${t.item} ${p}saudio hd › máxima nitidez`,
-    `${t.item} ${p}saudio completo › sin recortar`,
-    `${t.item} ${p}saudio "tu texto" › texto encima`,
-    `${t.item} ${p}saudio 5-12 › del segundo 5 al 12`,
-    `${t.item} ${p}saudio rapido · lento › velocidad`,
-    `${t.item} ${p}saudio rebote › ida y vuelta`,
-    `${t.item} ${p}saudio MiPack › nombre del pack`,
-    '',
-    `💡 Ejemplo: ${p}saudio hd "hola" 3-10`,
-    firma()
+    `🎬 Responde a un video o audio con ${p}saudio`,
+    `⏱️ Hasta ${SEG_SONIDO} s (hd: ${SEG_HD} s) · cuadrado · volumen máximo`,
+    `${t.item} Extras: hd · completo · rapido · lento · rebote`,
+    `${t.item} "tu texto" · 5-12 (tramo) · MiPack`,
+    `💡 ${p}saudio hd "hola" 3-10`
   ], { emoji: '🎶' })
 }
 
