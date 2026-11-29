@@ -82,7 +82,7 @@ test('guía de .saudio: usa el estilo del tema, muestra los extras y los segundo
   const { guiaSaudio } = await import('../habilidades/stickers/saudio.js')
   const { SEG_SONIDO, SEG_HD } = await import('../nucleo/stickers.js')
   const g = guiaSaudio('.')
-  for (const t of [/Sticker con sonido/, /\.saudio hd/, /"tu texto"/, /5-12/, /rebote/, /MiPack/, /máximo/]) assert.match(g, t)
+  for (const t of [/🎶/, /\.saudio hd/, /"tu texto"/, /5-12/, /rebote/, /MiPack/, /máximo/]) assert.match(g, t)
   assert.match(g, new RegExp(`Hasta ${SEG_SONIDO} s`))
   assert.match(g, new RegExp(`${SEG_HD} s en hd`))
   assert.doesNotMatch(g, /15 segundos/)
