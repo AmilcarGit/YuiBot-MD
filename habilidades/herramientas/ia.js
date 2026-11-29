@@ -14,7 +14,7 @@ const citado = m => {
 export default {
   nombre: 'ia',
   alias: ['yui', 'ai', 'chatgpt', 'pregunta', 'bot'],
-  categoria: 'herramientas',
+  categoria: 'herramientas', soloPrincipal: true,
   ayuda: 'Charla con la IA de Yui: .ia ¿por qué el cielo es azul? (o responde a un mensaje con .ia)',
   async ejecutar(sock, m, ctx) {
     const propio = ctx.args.join(' ').trim()

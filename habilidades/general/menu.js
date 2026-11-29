@@ -89,7 +89,7 @@ export default {
   ayuda: 'Muestra todos los comandos',
   async ejecutar(sock, m, ctx) {
     const tema = temaActivo()
-    const visibles = listar().filter(h => !h.soloDueno || ctx.esDueno)
+    const visibles = listar().filter(h => (!h.soloDueno || ctx.esDueno) && !(h.soloPrincipal && ctx.esSubbot))
     const porCategoria = new Map()
     for (const h of visibles) {
       if (!porCategoria.has(h.categoria)) porCategoria.set(h.categoria, [])

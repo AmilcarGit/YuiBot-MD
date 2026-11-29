@@ -59,7 +59,7 @@ export function borrarHistorial(clave) { for (const k of [...historiales.keys()]
  */
 export async function charlaLibre(ctx, { ahora = Date.now(), ia = preguntarIA } = {}) {
   const texto = String(ctx.texto || '').trim()
-  if (ctx.grupo || !texto) return false
+  if (ctx.grupo || ctx.esSubbot || !texto) return false
   const e = estado(ctx.usuario)
   if (e.activa === false) return false
   if (!e.acepto) {

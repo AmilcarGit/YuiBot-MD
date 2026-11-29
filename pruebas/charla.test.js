@@ -86,3 +86,16 @@ test('sub-bots: la IA y las reglas usan el nombre propio del bot y cada bot guar
   await charlaLibre(otro.ctx, { ia: async (t, o) => { visto = o; return 'ok2' }, ahora: 8e12 + 9000 })
   assert.equal(visto.historial.length, 0)
 })
+
+test('sub-bots no tienen IA: ni charla automática ni comandos de IA', async () => {
+  const { ctx, salidas } = crear({ esSubbot: true })
+  estado(ctx.usuario).acepto = 1
+  let llamadas = 0
+  assert.equal(await charlaLibre(ctx, { ia: async () => { llamadas++; return 'x' }, ahora: 9e12 }), false)
+  assert.equal(llamadas, 0)
+  assert.equal(salidas.length, 0)
+  for (const f of ['ia', 'iareglas', 'iaacepto', 'iaoff', 'iaborrar']) {
+    const h = (await import(`../habilidades/herramientas/${f}.js`)).default
+    assert.equal(h.soloPrincipal, true, f)
+  }
+})

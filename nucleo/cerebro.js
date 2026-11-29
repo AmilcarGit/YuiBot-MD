@@ -137,6 +137,7 @@ async function atender(sock, m) {
     chat: c,
     prefijo: '',
     nombreBot: nombreDe(sock),
+    esSubbot: esSubbot(sock),
     args: [],
     responder: contenido => encolar(jid, () => sock.sendMessage(jid, { text: contenido }, { quoted: m })),
     enviar: (contenido, opciones) => encolar(jid, () => sock.sendMessage(jid, contenido, opciones)),
@@ -188,7 +189,7 @@ async function atender(sock, m) {
   const prefijo = prefijosDe(sock).find(p => texto.startsWith(p))
   if (!prefijo) {
     // Chat privado sin comando: responde la IA (tras aceptar sus términos y reglas).
-    if (!grupo && !propio && texto.trim()) {
+    if (!grupo && !propio && !ctx.esSubbot && texto.trim()) {
       ctx.prefijo = prefijosDe(sock)[0] || '.'
       await charlaLibre(ctx).catch(error => console.error(`charla: ${error.message}`))
     }
@@ -202,6 +203,8 @@ async function atender(sock, m) {
   Object.assign(ctx, { prefijo, args, comando: habilidad.nombre })
 
   if (grupo && c.soloAdmin && !esAdmin && !esDueno) return
+  // Funciones que solo tiene el bot principal (por ejemplo la IA): los sub-bots no las ofrecen.
+  if (habilidad.soloPrincipal && ctx.esSubbot) return ctx.responder(mal('Esa función solo está en el bot principal.'))
   if (habilidad.soloDueno && !esDueno) return ctx.responder(mal(dice('soloDueno')))
   if (habilidad.soloGrupo && !grupo) return ctx.responder(mal(dice('soloGrupo')))
   if (habilidad.soloPrivado && grupo) return ctx.responder(mal(dice('soloPrivado')))
