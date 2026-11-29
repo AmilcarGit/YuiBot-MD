@@ -41,3 +41,19 @@ test('mientras Yui piensa, otro mensaje del mismo usuario no genera otra respues
   libera(); await p1
   assert.deepEqual(salidas, ['🎀 listo'])
 })
+
+test('si Pollinations pide pago (402) se salta y responde Siputzx; luego no vuelve a intentarlo', async t => {
+  const { _reiniciarIA } = await import('../nucleo/utilidades.js')
+  _reiniciarIA()
+  const visitados = []
+  globalThis.fetch = async (url) => {
+    visitados.push(String(url))
+    if (/pollinations/.test(url)) return resp('pago', 402)
+    return resp(JSON.stringify({ status: true, data: 'hola desde Siputzx' }))
+  }
+  t.after(() => { globalThis.fetch = original; _reiniciarIA() })
+  assert.equal(await preguntarIA('hola'), 'hola desde Siputzx')
+  const antes = visitados.filter(u => /pollinations/.test(u)).length
+  assert.equal(await preguntarIA('otra vez'), 'hola desde Siputzx')
+  assert.equal(visitados.filter(u => /pollinations/.test(u)).length, antes, 'Pollinations ya no se consulta')
+})

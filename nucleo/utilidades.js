@@ -37,6 +37,7 @@ export async function preguntarIA(pregunta, { sistema = PERSONALIDAD, historial 
     ['Pollinations POST', () => pollinationsPost(mensajes)],
     ['Pollinations', () => pedirTexto(`https://text.pollinations.ai/${encodeURIComponent(limpiarRuta(q))}?model=openai&system=${encodeURIComponent(limpiarRuta(sistema))}`, 40000)],
     ...(previo ? [['Pollinations (sin historial)', () => pedirTexto(`https://text.pollinations.ai/${encodeURIComponent(limpiarRuta(texto))}?model=openai&system=${encodeURIComponent(limpiarRuta(sistema))}`, 40000)]] : []),
+    ['Siputzx', () => metaAI(sistema, q)],
     ['Delirius', async () => {
       const d = await delirius('/ia/chatgpt', { q: `${sistema}\n\n${q}` }, { ms: 30000 })
       return typeof d.data === 'string' ? d.data : d.data?.response || d.data?.message || d.data?.text || d.data?.result || d.result || ''
@@ -44,13 +45,29 @@ export async function preguntarIA(pregunta, { sistema = PERSONALIDAD, historial 
   ]
   const errores = []
   for (const [nombre, intento] of intentos) {
+    // Un servicio que pide pago o clave (401/402/403) se salta durante 30 minutos para no hacer esperar a nadie.
+    const grupo = nombre.split(' ')[0]
+    if ((pausados.get(grupo) || 0) > Date.now()) { errores.push(`${nombre}: pausado`); continue }
     try {
       const t = valida(await intento())
       if (t) return t
       errores.push(`${nombre}: respuesta vacía`)
-    } catch (error) { errores.push(`${nombre}: ${error.message}`) }
+    } catch (error) {
+      if (/HTTP (401|402|403)\b/.test(error.message)) pausados.set(grupo, Date.now() + 30 * 60000)
+      errores.push(`${nombre}: ${error.message}`)
+    }
   }
   throw new Error(errores.join(' · '))
+}
+
+const pausados = new Map()
+export const _reiniciarIA = () => pausados.clear()
+
+async function metaAI(instrucciones, q) {
+  const consulta = limpiarRuta(`${instrucciones} ${q}`).slice(0, 2800)
+  const d = JSON.parse(await pedirTexto(`https://api.siputzx.my.id/api/ai/metaai?query=${encodeURIComponent(consulta)}`, 40000))
+  if (d?.status === false) throw new Error(d.error || 'sin respuesta')
+  return typeof d?.data === 'string' ? d.data : d?.data?.response || ''
 }
 
 // ── Noticias (Google News en español) ───────────────────────────────────────────────

@@ -10,6 +10,7 @@ const LADO = 512
 const MAX_FIJO = 300 * 1024
 const MAX_ANIMADO = 950 * 1024
 export const SEG_MAX = 8
+export const SEG_HD = 10 // el modo HD prioriza nitidez: dura menos para que quepa con más calidad
 export const SEG_SONIDO = 15 // los stickers con sonido pueden durar más; pesan más, así que se baja fps/calidad hasta que quepan
 
 /** Última línea útil de lo que dijo ffmpeg (en vez del comando completo, que no le sirve a nadie). */
@@ -40,38 +41,73 @@ export const ajuste = modo => (modo === 'recorte'
   ? `scale=${LADO}:${LADO}:force_original_aspect_ratio=increase:flags=lanczos,crop=${LADO}:${LADO}`
   : `scale=${LADO}:${LADO}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${LADO}:${LADO}:(ow-iw)/2:(oh-ih)/2:color=0x00000000`)
 
-/** Imagen fija o animación (video/GIF) → WebP. Baja calidad y fps hasta que pese lo que WhatsApp admite. */
-export async function aWebp(buffer, { animado = false, modo = 'completo', segundos = SEG_MAX, filtro = null, entrada = null } = {}) {
+// Escaleras de calidad (fps, calidad WebP): se prueba de la mejor a la peor hasta que el sticker quepa.
+const ESCALERA = [[20, 70], [15, 65], [15, 55], [12, 48], [10, 40], [8, 32], [6, 24], [5, 16], [4, 10]]
+const ESCALERA_HD = [[24, 92], [20, 84], [20, 74], [15, 68], [15, 58], [12, 50], [10, 42], [8, 32], [6, 24], [5, 16], [4, 10]]
+const LIMITE_MS = 110000
+
+/**
+ * Imagen fija o animación (video/GIF) → WebP.
+ * Fijas: baja la calidad hasta que pese lo que WhatsApp admite.
+ * Animadas: prueba de mejor a peor calidad y, si ni así cabe, ACORTA el sticker en vez de fallar.
+ * `calidad: 'hd'` busca la máxima nitidez (más fps y calidad); `info.segundos` devuelve la duración final usada.
+ */
+export async function aWebp(buffer, { animado = false, modo = 'completo', segundos = SEG_MAX, filtro = null, entrada = null, calidad = 'normal', info = null } = {}) {
   return conTemporal(async dir => {
     const origen = path.join(dir, 'entrada')
     fs.writeFileSync(origen, buffer)
     const salida = path.join(dir, 'salida.webp')
     const maximo = animado ? MAX_ANIMADO : MAX_FIJO
-    const todos = [[15, 60], [12, 45], [10, 35], [8, 25], [6, 18], [5, 12], [4, 8]]
-    const pasos = animado ? (segundos > 10 ? todos.slice(2) : segundos > 8 ? todos.slice(1) : todos) : [[0, 75], [0, 55], [0, 35], [0, 20]]
-    for (const [fps, calidad] of pasos) {
+    const escalera = calidad === 'hd' ? ESCALERA_HD : ESCALERA
+    const inicio = Date.now()
+    const intentar = async (largo, fps, q) => {
       const base = ['-y', '-hide_banner', '-loglevel', 'error', ...(entrada || ['-i', origen])]
       const cadena = filtro ? `${filtro},format=rgba` : `${animado ? `fps=${fps},` : ''}${ajuste(modo)},format=rgba`
       const args = filtro
-        ? [...base, '-filter_complex', filtro.replaceAll('{fps}', String(fps)), '-t', String(segundos), '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(calidad), '-compression_level', '6', salida]
+        ? [...base, '-filter_complex', filtro.replaceAll('{fps}', String(fps)), '-t', String(largo), '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', salida]
         : animado
-          ? [...base, '-t', String(segundos), '-vf', cadena, '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(calidad), '-compression_level', '6', '-preset', 'default', salida]
-          : [...base, '-frames:v', '1', '-vf', cadena, '-an', '-c:v', 'libwebp', '-q:v', String(calidad), '-compression_level', '6', '-preset', 'picture', salida]
+          ? [...base, '-t', String(largo), '-vf', cadena, '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-compression_level', '6', '-preset', 'default', salida]
+          : [...base, '-frames:v', '1', '-vf', cadena, '-an', '-c:v', 'libwebp', '-q:v', String(q), '-compression_level', '6', '-preset', 'picture', salida]
       await ejecutar('ffmpeg', args)
-      const datos = fs.readFileSync(salida)
-      if (datos.length <= maximo) return datos
+      return fs.readFileSync(salida)
     }
-    throw new Error('El sticker quedó demasiado pesado. Prueba con algo más corto o más simple.')
+    if (!animado) {
+      for (const q of [75, 55, 35, 20]) { const d = await intentar(segundos, 0, q); if (d.length <= maximo) return d }
+      throw new Error('El sticker quedó demasiado pesado. Prueba con algo más corto o más simple.')
+    }
+    // 1) Se mide con un trozo de 2 s cuánto pesaría cada nivel de calidad y se elige el mejor que quepa.
+    //    Si ni el más bajo cabe, se calcula cuánto hay que acortar. 2) Se codifica de verdad y se comprueba el peso real.
+    const muestra = Math.min(2, segundos)
+    const estimar = async (fps, q) => ((await intentar(muestra, fps, q)).length * segundos) / muestra
+    let nivel = escalera.length - 1
+    let largo = segundos
+    for (let i = 0; i < escalera.length; i++) {
+      if (Date.now() - inicio > LIMITE_MS) break
+      const peso = await estimar(...escalera[i])
+      if (peso <= maximo * 0.92) { nivel = i; break }
+      if (i === escalera.length - 1) largo = Math.max(2, Math.floor(((segundos * maximo * 0.88) / peso) * 10) / 10)
+    }
+    for (let ronda = 0; ronda < 6; ronda++) {
+      if (Date.now() - inicio > LIMITE_MS) throw new Error('El sticker tardó demasiado en prepararse. Prueba con un video más corto.')
+      const d = await intentar(largo, ...escalera[nivel])
+      if (d.length <= maximo) { if (info) info.segundos = largo; return d }
+      // Pesó más de lo calculado: primero se acorta lo que falta; si ya es muy corto, se baja de nivel.
+      const acortado = Math.floor(largo * (maximo / d.length) * 0.9 * 10) / 10
+      if (acortado >= 2) largo = acortado
+      else if (nivel < escalera.length - 1) nivel++
+      else break
+    }
+    throw new Error('El sticker quedó demasiado pesado incluso acortándolo. Prueba con algo más simple.')
   })
 }
 
 /** Audio (o el audio de un video) → Opus en OGG, listo para el sticker con sonido. */
-export async function aOpus(buffer, segundos = SEG_MAX) {
+export async function aOpus(buffer, segundos = SEG_MAX, kbps = 48) {
   return conTemporal(async dir => {
     const origen = path.join(dir, 'entrada'); const salida = path.join(dir, 'audio.ogg')
     fs.writeFileSync(origen, buffer)
     await ejecutar('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', origen, '-vn', '-t', String(segundos), '-ar', '48000', '-ac', '1',
-      '-c:a', 'libopus', '-b:a', '32k', '-vbr', 'on', '-compression_level', '10', '-frame_duration', '20', '-avoid_negative_ts', 'make_zero', salida])
+      '-c:a', 'libopus', '-b:a', `${kbps}k`, '-vbr', 'on', '-compression_level', '10', '-frame_duration', '20', '-avoid_negative_ts', 'make_zero', salida])
     const datos = fs.readFileSync(salida)
     if (!datos.length) throw new Error('No encontré audio en ese archivo.')
     return datos
@@ -89,9 +125,9 @@ export async function duracion(buffer) {
 }
 
 /** Animación hecha con la onda del audio: para los stickers con sonido que parten de un audio sin imagen. */
-export function ondaDeAudio(buffer, segundos = SEG_MAX) {
+export function ondaDeAudio(buffer, segundos = SEG_MAX, extra = {}) {
   const filtro = '[0:a]showwaves=s=512x512:mode=cline:rate={fps}:colors=0xff69b4|0xc9a4ff[w];[w]colorkey=0x000000:0.12:0.0[k];color=c=0x331a31:s=512x512:r={fps}[bg];[bg][k]overlay=shortest=1,format=rgba'
-  return aWebp(buffer, { animado: true, filtro, segundos })
+  return aWebp(buffer, { animado: true, filtro, segundos, ...extra })
 }
 
 // ── Metadatos (nombre del paquete y autor) dentro del WebP ───────────────────
