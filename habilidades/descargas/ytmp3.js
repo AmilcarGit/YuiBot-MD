@@ -6,7 +6,7 @@ import { entregarAudio } from './_enviar.js'
 
 export default {
   nombre: 'ytmp3',
-  alias: ['audio', 'mp3'],
+  alias: ['mp3'],
   categoria: 'descargas',
   ayuda: 'Descarga el audio de un enlace de YouTube',
   async ejecutar(sock, m, ctx) {

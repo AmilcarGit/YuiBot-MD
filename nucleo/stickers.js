@@ -99,7 +99,7 @@ const conCupo = async tarea => {
  */
 export function aWebp(buffer, opciones = {}) { return opciones.animado ? conCupo(() => convertirAWebp(buffer, opciones)) : convertirAWebp(buffer, opciones) }
 
-async function convertirAWebp(buffer, { animado = false, modo = 'completo', segundos = SEG_MAX, filtro = null, entrada = null, calidad = 'normal', info = null, desde = 0, velocidad = 1, rebote = false, texto = '' } = {}) {
+async function convertirAWebp(buffer, { animado = false, modo = 'completo', segundos = SEG_MAX, filtro = null, entrada = null, calidad = 'normal', info = null, desde = 0, velocidad = 1, rebote = false, texto = '', bucle = false } = {}) {
   return conTemporal(async dir => {
     const origen = path.join(dir, 'entrada')
     fs.writeFileSync(origen, buffer)
@@ -114,7 +114,7 @@ async function convertirAWebp(buffer, { animado = false, modo = 'completo', segu
       const suave = lado < LADO ? `scale=${lado}:${lado}:flags=area,scale=${LADO}:${LADO}:flags=bicubic` : ''
       // Con rebote la animación es ida + vuelta: se lee solo la mitad de lo que dura el resultado.
       const fuente = rebote && !filtro ? ['-t', String(Math.round((largo / 2) * velocidad * 100) / 100)] : []
-      const base = ['-y', '-hide_banner', '-loglevel', 'error', ...(entrada || [...(desde > 0 ? ['-ss', String(desde)] : []), ...fuente, '-i', origen])]
+      const base = ['-y', '-hide_banner', '-loglevel', 'error', ...(entrada || [...(bucle ? ['-loop', '1'] : []), ...(desde > 0 ? ['-ss', String(desde)] : []), ...fuente, '-i', origen])]
       const cadena = `${velo}${animado ? `fps=${fps},` : ''}${ajuste(modo)},${suave ? `${suave},` : ''}${dt ? `${dt},` : ''}format=rgba`
       const conRebote = `[0:v]${cadena},split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0`
       const args = filtro
@@ -301,6 +301,18 @@ function dimensiones(webp) {
   if (tipo === 'VP8L') { const b = webp.readUInt32LE(21); return { ancho: (b & 0x3fff) + 1, alto: ((b >> 14) & 0x3fff) + 1 } }
   if (tipo === 'VP8 ') return { ancho: webp.readUInt16LE(26) & 0x3fff, alto: webp.readUInt16LE(28) & 0x3fff }
   throw new Error('WebP no reconocido')
+}
+
+/**
+ * Sticker fijo (PNG) → animación que salta y se balancea al ritmo de la música (`bpm`): lo hace "bailar" mientras suena la pista.
+ */
+export function latidoDeSticker(png, segundos, bpm, extra = {}) {
+  const hz = (bpm / 60 / 2).toFixed(3) // un salto cada dos tiempos: se nota sin marear
+  const filtro = `color=c=black@0:s=512x512:r={fps},format=rgba[bg];`
+    + `[0:v]fps={fps},scale=330:330:force_original_aspect_ratio=decrease,format=rgba,pad=400:400:(ow-iw)/2:(oh-ih)/2:color=0x00000000,`
+    + `rotate=a='0.1*sin(PI*${hz}*t)':c=none:ow=400:oh=400,format=rgba[s];`
+    + `[bg][s]overlay=x=(W-w)/2:y='(H-h)/2+22-44*abs(sin(PI*${hz}*t))':shortest=1,format=rgba`
+  return aWebp(png, { animado: true, bucle: true, filtro, segundos, ...extra })
 }
 
 /** Agrega el nombre del paquete y el autor al sticker (así WhatsApp los muestra). */
