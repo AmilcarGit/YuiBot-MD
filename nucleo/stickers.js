@@ -208,14 +208,72 @@ export async function duracion(buffer) {
   })
 }
 
-/** Animación hecha con la onda del audio: para los stickers con sonido que parten de un audio sin imagen. */
-export function ondaDeAudio(buffer, segundos = SEG_MAX, extra = {}) {
+// Paletas para los stickers de audio: fondo oscuro + dos colores del dibujo.
+export const PALETAS = [
+  { nombre: 'chicle', fondo: '0x2a1030', a: '0xff69b4', b: '0xc9a4ff' },
+  { nombre: 'hielo', fondo: '0x061a2b', a: '0x00e5ff', b: '0x7c4dff' },
+  { nombre: 'fuego', fondo: '0x2b1206', a: '0xffb300', b: '0xff5252' },
+  { nombre: 'bosque', fondo: '0x0b2210', a: '0x7dffb0', b: '0x00bfa5' },
+  { nombre: 'rubí', fondo: '0x2b0612', a: '0xff5252', b: '0xff8ab3' },
+  { nombre: 'oro', fondo: '0x1f1a06', a: '0xffe082', b: '0xffffff' },
+  { nombre: 'mar', fondo: '0x06222b', a: '0x64ffda', b: '0x40c4ff' },
+  { nombre: 'neón', fondo: '0x1a0b2e', a: '0xe040fb', b: '0x7c4dff' }
+]
+export const ESTILOS_AUDIO = ['onda', 'barras', 'espejo', 'relleno']
+
+/** Elige el dibujo y la paleta según cómo suena el audio (graves/agudos, ruido) y un número propio de cada audio. */
+export function elegirEstilo({ centroide = 1000, planicie = 0 } = {}, azar = 0) {
+  const grupo = centroide < 500 || planicie > 0.05 ? ['barras', 'espejo'] // graves, música o ruido: ecualizador
+    : centroide < 1800 ? ['onda', 'relleno', 'espejo'] // voz y sonidos medios
+      : ['relleno', 'onda', 'espejo'] // agudos
+  return { estilo: grupo[azar % grupo.length], paleta: PALETAS[(azar >>> 3) % PALETAS.length] }
+}
+
+/** Mide el audio: brillo (centroide en Hz) y cuánto se parece a ruido (planicie). Si algo falla devuelve valores neutros. */
+export async function analizarAudio(buffer, desde = 0) {
+  try {
+    return await conTemporal(async dir => {
+      const origen = path.join(dir, 'entrada'); const meta = path.join(dir, 'meta.txt')
+      fs.writeFileSync(origen, buffer)
+      await ejecutar('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', ...(desde > 0 ? ['-ss', String(desde)] : []), '-t', '30', '-i', origen, '-vn', '-af', `aspectralstats=measure=centroid+flatness,ametadata=mode=print:file=${meta.replace(/\\/g, '/')}`, '-f', 'null', '-'])
+      const valores = { centroid: [], flatness: [] }
+      for (const l of fs.readFileSync(meta, 'utf8').split('\n')) {
+        const m = /aspectralstats\.\d+\.(centroid|flatness)=([-\d.e]+)/.exec(l)
+        if (m && Number.isFinite(Number(m[2]))) valores[m[1]].push(Number(m[2]))
+      }
+      const media = v => (v.length ? v.reduce((x, y) => x + y, 0) / v.length : undefined)
+      return { centroide: media(valores.centroid), planicie: media(valores.flatness) }
+    })
+  } catch { return {} }
+}
+
+/** Grafo de filtros del dibujo ({fps} se completa al codificar). Devuelve el vídeo final ya sobre el fondo. */
+export function grafoAudio(estilo, paleta, previo = '') {
+  const colores = `${paleta.a}|${paleta.b}`
+  const dibujo = {
+    onda: `showwaves=s=512x512:mode=cline:rate={fps}:colors=${colores}`,
+    relleno: `showwaves=s=512x512:mode=line:n=2:rate={fps}:draw=full:colors=${colores}`,
+    barras: `showfreqs=s=512x512:mode=bar:fscale=log:ascale=log:win_size=2048:averaging=4:colors=${colores},fps={fps}`,
+    espejo: ''
+  }[estilo] ?? ''
+  const origen = estilo === 'espejo'
+    ? `[0:a]${previo}showfreqs=s=512x512:mode=bar:fscale=log:ascale=log:win_size=2048:averaging=4:colors=${colores},fps={fps},split[e1][e2];[e2]vflip[e3];[e1][e3]blend=all_mode=lighten[w]`
+    : `[0:a]${previo}${dibujo}[w]`
+  // Brillo suave alrededor del dibujo (glow) y el negro se vuelve transparente para ponerlo sobre el fondo de color.
+  return `${origen};[w]split[a][b];[b]gblur=sigma=8[g];[a][g]blend=all_mode=addition:all_opacity=0.6,colorkey=0x000000:0.12:0.1[k];color=c=${paleta.fondo}:s=512x512:r={fps}[bg];[bg][k]overlay=shortest=1,format=rgba`
+}
+
+/** Animación hecha a partir del audio (para los stickers con sonido que parten de un audio sin imagen): el dibujo y los colores cambian según cada audio. */
+export async function ondaDeAudio(buffer, segundos = SEG_MAX, extra = {}) {
   const v = extra.velocidad > 0 ? extra.velocidad : 1
-  // La onda se dibuja del audio ya acelerado/frenado y normalizado, para que coincida con lo que se oye.
+  // El dibujo sale del audio ya acelerado/frenado, para que coincida con lo que se oye.
   const previo = v !== 1 ? `atempo=${Math.min(2, Math.max(0.5, v))},` : ''
-  const filtro = `[0:a]${previo}showwaves=s=512x512:mode=cline:rate={fps}:colors=0xff69b4|0xc9a4ff[w];[w]colorkey=0x000000:0.12:0.0[k];color=c=0x331a31:s=512x512:r={fps}[bg];[bg][k]overlay=shortest=1,format=rgba`
   const { velocidad, rebote, ...resto } = extra
-  return aWebp(buffer, { animado: true, filtro, segundos, ...resto })
+  const rasgos = await analizarAudio(buffer, resto.desde || 0)
+  const azar = crypto.createHash('md5').update(buffer).digest().readUInt32BE(0)
+  const { estilo, paleta } = elegirEstilo(rasgos, azar)
+  if (resto.info) { resto.info.estilo = estilo; resto.info.paleta = paleta.nombre }
+  return aWebp(buffer, { animado: true, filtro: grafoAudio(estilo, paleta, previo), segundos, ...resto })
 }
 
 // ── Metadatos (nombre del paquete y autor) dentro del WebP ───────────────────
