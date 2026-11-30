@@ -10,6 +10,7 @@ import { vigilar } from './guardia.js'
 import { esSubbot, nombreDe, prefijosDe } from './subbots.js'
 import { decidirResponsable } from './responsable.js'
 import { charlaLibre } from './charla.js'
+import { esperaDe, quitarEspera } from './esperas.js'
 import { ganarXp } from './juego.js'
 import { extraerTexto, soloNumero } from './utiles.js'
 import { dice, mal, ok } from '../estilo/index.js'
@@ -101,7 +102,9 @@ async function atender(sock, m) {
   const grupo = jid.endsWith('@g.us')
   // Varios bots (principal + sub-bots) en el mismo grupo reciben el mismo mensaje: solo uno responde.
   let soloComando = false
-  if (grupo && m.key.id) {
+  // Si esta persona dejó una espera en este bot (p. ej. .audio pidió su audio), este mensaje es suyo aunque otro bot sea el responsable del grupo.
+  const esperaPropia = !propio ? esperaDe(sock, m) : null
+  if (grupo && m.key.id && !esperaPropia) {
     const decision = await decidirResponsable({ clave: `${jid}:${m.key.id}`, esPrincipal: !esSubbot(sock), prefijos: prefijosDe(sock), texto: extraerTexto(m) || '' })
     if (decision === 'ignorar') return
     soloComando = decision === 'comando'
@@ -172,6 +175,12 @@ async function atender(sock, m) {
       }
       return sock.sendMessage(jid, { text: contenido + textoAlterno(lista, ctx.prefijo) }, { quoted: m })
     })
+  }
+
+  if (esperaPropia) {
+    quitarEspera(m)
+    try { await esperaPropia.alRecibir(ctx) } catch (error) { console.error(`espera: ${error.message}`); await ctx.responder(mal(dice('fallo'))) }
+    return
   }
 
   if (!soloComando) {

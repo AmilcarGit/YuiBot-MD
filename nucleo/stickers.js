@@ -167,7 +167,7 @@ async function convertirAWebp(buffer, { animado = false, modo = 'completo', segu
 }
 
 /** Audio (o el audio de un video) → Opus en OGG, listo para el sticker con sonido. */
-export async function aOpus(buffer, segundos = SEG_MAX, kbps = 48, { desde = 0, velocidad = 1, rebote = false, volumen = true } = {}) {
+export async function aOpus(buffer, segundos = SEG_MAX, kbps = 48, { desde = 0, velocidad = 1, rebote = false, volumen = true, fundido = 0, ajustar = false } = {}) {
   return conTemporal(async dir => {
     const origen = path.join(dir, 'entrada'); const salida = path.join(dir, 'audio.ogg')
     fs.writeFileSync(origen, buffer)
@@ -179,6 +179,9 @@ export async function aOpus(buffer, segundos = SEG_MAX, kbps = 48, { desde = 0, 
     if (v !== 1) filtros.push(`atempo=${v}`)
     // Volumen al máximo sin que se distorsione: se normaliza a un nivel muy alto y un limitador corta los picos.
     if (volumen) filtros.push('loudnorm=I=-9:TP=-1:LRA=7', 'alimiter=limit=0.96')
+    // Entrada y salida suaves (sin chasquidos al repetirse el sticker) y, con `ajustar`, silencio al final para durar justo lo que el sticker.
+    if (fundido > 0) filtros.push('afade=t=in:d=0.02', `afade=t=out:st=${Math.max(0, Math.round((segundos - fundido) * 100) / 100)}:d=${fundido}`)
+    if (ajustar) filtros.push('apad')
     const cadena = filtros.join(',')
     const fuente = rebote ? ['-t', String(Math.round((segundos / 2) * velocidad * 100) / 100)] : []
     const entradaArgs = [...(desde > 0 ? ['-ss', String(desde)] : []), ...fuente, '-i', origen]
@@ -309,9 +312,9 @@ function dimensiones(webp) {
 export function latidoDeSticker(png, segundos, bpm, extra = {}) {
   const hz = (bpm / 60 / 2).toFixed(3) // un salto cada dos tiempos: se nota sin marear
   const filtro = `color=c=black@0:s=512x512:r={fps},format=rgba[bg];`
-    + `[0:v]fps={fps},scale=330:330:force_original_aspect_ratio=decrease,format=rgba,pad=400:400:(ow-iw)/2:(oh-ih)/2:color=0x00000000,`
-    + `rotate=a='0.1*sin(PI*${hz}*t)':c=none:ow=400:oh=400,format=rgba[s];`
-    + `[bg][s]overlay=x=(W-w)/2:y='(H-h)/2+22-44*abs(sin(PI*${hz}*t))':shortest=1,format=rgba`
+    + `[0:v]fps={fps},scale=390:390:force_original_aspect_ratio=decrease,format=rgba,pad=450:450:(ow-iw)/2:(oh-ih)/2:color=0x00000000,`
+    + `rotate=a='0.09*sin(PI*${hz}*t)':c=none:ow=450:oh=450,format=rgba[s];`
+    + `[bg][s]overlay=x=(W-w)/2:y='(H-h)/2+18-36*abs(sin(PI*${hz}*t))':shortest=1,format=rgba`
   return aWebp(png, { animado: true, bucle: true, filtro, segundos, ...extra })
 }
 
