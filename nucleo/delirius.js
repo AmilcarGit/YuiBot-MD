@@ -137,10 +137,36 @@ function leerTiktok(d) {
   return { titulo, autor: info.author?.nickname || info.author?.username || '', medios }
 }
 
-/** Baja los archivos de una publicación: prueba cada ruta de Delirius hasta que una devuelva algo. */
+/** Respaldo de TikTok (tikwm, gratis y sin clave): video en HD, o las fotos si es una publicación de imágenes. */
+export async function tiktokTikwm(enlace) {
+  const r = await fetch(`https://www.tikwm.com/api/?${new URLSearchParams({ url: enlace, hd: '1' })}`, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; YuiBot-MD/1.0)' } })
+  let d = null
+  try { d = await r.json() } catch {}
+  if (!r.ok || !d || d.code !== 0 || !d.data) throw new Error(d?.msg || `TikWM respondió HTTP ${r.status}`)
+  const abs = u => (typeof u === 'string' && u.startsWith('/') ? `https://www.tikwm.com${u}` : u)
+  const info = d.data
+  const medios = []
+  const fotos = Array.isArray(info.images) ? info.images.map(abs).filter(u => /^https?:\/\//.test(u || '')) : []
+  for (const url of fotos.slice(0, 10)) medios.push({ tipo: 'image', url })
+  if (!fotos.length) {
+    const video = abs(info.hdplay || info.play || info.wmplay)
+    if (/^https?:\/\//.test(video || '')) medios.push({ tipo: 'video', url: video })
+  }
+  return { titulo: String(info.title || ''), autor: String(info.author?.nickname || info.author?.unique_id || ''), medios }
+}
+
+/** Baja los archivos de una publicación: prueba cada ruta de Delirius hasta que una devuelva algo (TikTok además tiene respaldo en TikWM). */
 export async function descargarRed(red, enlace) {
   const cfg = REDES[red]
   let ultimo = 'sin resultado'
+  if (red === 'tiktok') {
+    // TikWM primero: es el que mejor responde; si falla se usa Delirius.
+    try {
+      const r = await tiktokTikwm(enlace)
+      if (r.medios.length) return { ...r, titulo: r.titulo.slice(0, 200), autor: r.autor.slice(0, 60) }
+      ultimo = 'esa publicación no trae videos ni fotos'
+    } catch (error) { ultimo = error.message; console.error(`tiktok (TikWM): ${error.message}`) }
+  }
   for (const ruta of cfg.rutas) {
     try {
       const d = await delirius(ruta, { url: enlace }, { ms: 40000 })
