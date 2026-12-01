@@ -1,6 +1,11 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 // Elige la librería de conexión: WhatsApp (Yui-Bails) o Chaty (chaty-bails, que imita a Baileys). Se cambia con PLATAFORMA=chaty.
-export const esChaty = () => /^chaty$/i.test(process.env.PLATAFORMA?.trim() || '')
+// Chaty Host agrega solo CHATY_BAILS_SERVER, así que con eso basta para activar el modo Chaty (PLATAFORMA=whatsapp lo fuerza apagado).
+export const esChaty = () => {
+  const plataforma = process.env.PLATAFORMA?.trim() || ''
+  if (plataforma) return /^chaty$/i.test(plataforma)
+  return Boolean(process.env.CHATY_BAILS_SERVER?.trim())
+}
 
 /** Una vista unificada de la librería: { makeWASocket, useMultiFileAuthState, DisconnectReason, downloadMediaMessage, ... }. */
 export async function cargarLibreria() {
