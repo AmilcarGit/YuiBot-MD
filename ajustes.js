@@ -18,7 +18,7 @@ const medioMenu = () => {
 export default {
   nombre: 'YuiBot-MD',
   creador: 'AmilcarGit',
-  dueno: lista(process.env.DUENO, '51910227479'),
+  dueno: lista(process.env.DUENO, esChaty() && process.env.BOT_NUMBER ? process.env.BOT_NUMBER : '51910227479'),
   prefijos: lista(process.env.PREFIJOS, '.,!,#,/'),
   login: process.env.LOGIN === 'qr' ? 'qr' : 'codigo',
   sesionPrincipal: path.join(process.env.ALMA_DIR?.trim() || 'alma', 'principal'),
