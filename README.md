@@ -75,3 +75,23 @@ Yui es una chica de anime y todo lo que dice sale de dos archivos que puedes edi
 Para cambiar de estilo usa `TEMA` en `.env` (`auto`, `normal`, `navidad`) o, siendo dueño, `.tema navidad` desde WhatsApp. Para crear otra festividad copia el bloque `navidad` de `temas.js` y cambia su clave, fechas y emojis.
 
 Pruebas: `npm test`.
+
+## Modo Chaty
+
+YuiBot-MD también puede conectarse a **Chaty** usando [chaty-bails](https://github.com/LyonOFC/chaty-baileys) (incluida en `libs/chaty-bails`, una librería que imita a Baileys).
+
+```env
+PLATAFORMA=chaty
+BOT_NUMERO=50499999999          # (o el número que ya usas para vincular) tu número de Chaty
+CHATY_BAILS_SERVER=https://chaty-baileys.vercel.app   # opcional: otra API Baileys de Chaty
+CHATY_CODIGO=MICODIGO           # opcional: código de vinculación de 8 letras/números (por defecto CHATBOTS)
+```
+
+1. Inicia el bot: muestra el código (por defecto `CHAT-BOTS`).
+2. En Chaty → Dispositivos vinculados, escribe ese código para aprobarlo.
+
+Chaty solo tiene **texto, fotos y stickers** (hasta ~135 KB por imagen), así que el bot se adapta solo:
+- las fotos y stickers se comprimen para que quepan; un sticker animado muy pesado no se puede recomprimir y se avisa;
+- los botones se vuelven texto con atajos;
+- video, audio y archivos se reemplazan por un aviso (`.audio` / `.saudio` mandan solo el sticker);
+- no hay comunidad automática, sub-bots ni moderación de grupos que dependan de funciones que Chaty aún no tiene.

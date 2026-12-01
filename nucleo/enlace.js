@@ -1,10 +1,11 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
-import makeWASocket, { useMultiFileAuthState, DisconnectReason } from 'yui-bails'
 import pino from 'pino'
 import fs from 'fs'
 import ajustes from '../ajustes.js'
 import { procesar } from './cerebro.js'
 import { eventosGrupo } from './grupos.js'
+import { cargarLibreria, esChaty } from './libreria.js'
+import { adaptarSocketChaty } from './chaty.js'
 
 const registro = pino({ level: 'silent' })
 const MAX_CODIGOS = 3
@@ -15,6 +16,7 @@ export async function conectar(opciones) {
   const estado = (opciones.estado ??= { intentos: 0, codigos: 0 })
 
   fs.mkdirSync(carpeta, { recursive: true })
+  const { makeWASocket, useMultiFileAuthState, DisconnectReason } = await cargarLibreria()
   const { state, saveCreds } = await useMultiFileAuthState(carpeta)
 
   // Un sub-bot que nunca se vincula no debe pedir códigos para siempre (cada uno llega al teléfono).
@@ -31,11 +33,12 @@ export async function conectar(opciones) {
     printQRInTerminal: qr,
     markOnlineOnConnect: false
   })
+  if (esChaty()) adaptarSocketChaty(sock)
 
   if (!state.creds.registered && numero) {
     setTimeout(async () => {
       try {
-        const codigo = await sock.requestPairingCode(numero)
+        const codigo = await sock.requestPairingCode(numero, esChaty() ? process.env.CHATY_CODIGO?.trim() || undefined : undefined)
         estado.codigos++
         console.log(`Código de vinculación (${numero}): ${codigo}`)
         alCodigo?.(codigo)

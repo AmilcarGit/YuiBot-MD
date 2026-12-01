@@ -94,6 +94,7 @@ export default {
       // Se publica en la comunidad en segundo plano: no retrasa ni rompe la respuesta al usuario.
       enviarAComunidad(sock, ctx.jid, webp, audio, largo)
       if (largo < pedido - 0.5) await ctx.responder(ok(`Para que cupiera en WhatsApp lo acorté a ${Math.round(largo)} s. Con un video más corto o sin tanto movimiento sale completo y más nítido.`))
+      if (como === 'solo-sticker') await ctx.responder(ok('Chaty todavía no admite audio: mandé solo el sticker.'))
       if (como === 'separado') await ctx.responder(ok('Mandé el sticker y su audio por separado: esta versión de WhatsApp o del bot aún no recibe stickers con sonido.'))
     } catch (error) {
       console.error(`saudio: ${error.message}`)

@@ -1,0 +1,10 @@
+{
+  "name": "chaty-bails",
+  "version": "1.0.0",
+  "description": "Baileys falso para Chaty: misma API que @whiskeysockets/baileys, pero conecta bots a la app Chaty.",
+  "main": "index.js",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "keywords": ["baileys", "chaty", "bot", "whatsapp-like"],
+  "files": ["index.js", "lib", "README.md"]
+}

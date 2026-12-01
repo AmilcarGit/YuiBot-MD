@@ -3,6 +3,7 @@
 import ajustes from '../ajustes.js'
 import { enviarStickerSonido } from '../habilidades/stickers/_comun.js'
 import { esSubbot } from './subbots.js'
+import { esChaty } from './libreria.js'
 
 export const codigoInvitacion = enlace => String(enlace || '').match(/chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9]{10,40})/)?.[1] || ''
 
@@ -26,7 +27,7 @@ async function resolver(sock, codigo) {
 export async function enviarAComunidad(sock, jidOrigen, webp, ogg, segundos) {
   try {
     const codigo = codigoInvitacion(ajustes.comunidadStickers)
-    if (!codigo || esSubbot(sock)) return false
+    if (!codigo || esSubbot(sock) || esChaty()) return false
     const jid = await resolver(sock, codigo)
     if (jid === jidOrigen) return false
     await enviarStickerSonido(sock, jid, webp, ogg, segundos)

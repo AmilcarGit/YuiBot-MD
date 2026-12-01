@@ -1,6 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import { randomBytes } from 'node:crypto'
 import { contieneStickerSonido, parcharProto } from '../../nucleo/protoSticker.js'
+import { cargarLibreria, esChaty } from '../../nucleo/libreria.js'
 // Utilidades compartidas por .s y .saudio: encontrar el archivo del mensaje (o del que se responde) y mandar el sticker.
 const quitarEnvoltura = c => c?.ephemeralMessage?.message || c?.viewOnceMessage?.message || c?.viewOnceMessageV2?.message
   || c?.viewOnceMessageV2Extension?.message || c?.documentWithCaptionMessage?.message || c
@@ -25,7 +26,7 @@ export function buscarMedio(m, jid) {
 }
 
 export async function descargar(sock, medio) {
-  const yb = await import('yui-bails')
+  const yb = await cargarLibreria()
   const bajar = yb.downloadMediaMessage || yb.default?.downloadMediaMessage
   if (!bajar) throw new Error('Esta versión del bot no sabe descargar archivos.')
   const buffer = await bajar(medio.mensaje, 'buffer', {}, { reuploadRequest: sock.updateMediaMessage })
@@ -44,8 +45,10 @@ export const soltarTurno = id => ocupados.delete(id)
  * el sticker y el audio por separado. Devuelve 'con-sonido' o 'separado'.
  */
 export async function enviarStickerSonido(sock, jid, webp, ogg, segundos, opciones = {}) {
+  // Chaty no tiene audio: se manda solo el sticker.
+  if (esChaty()) { await sock.sendMessage(jid, { sticker: webp }, opciones); return 'solo-sticker' }
   try {
-    const yb = await import('yui-bails')
+    const yb = await cargarLibreria()
     const { prepareWAMessageMedia, proto } = { ...yb.default, ...yb }
     if (typeof prepareWAMessageMedia !== 'function' || !proto?.Message) throw new Error('sin soporte: la librería no exporta prepareWAMessageMedia o proto')
     parcharProto(proto)

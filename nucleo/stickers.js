@@ -5,10 +5,11 @@ import crypto from 'crypto'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { esChaty } from './libreria.js'
 
 const LADO = 512
-const MAX_FIJO = 300 * 1024
-const MAX_ANIMADO = 950 * 1024
+const maxFijo = () => (esChaty() ? 120 * 1024 : 300 * 1024) // Chaty admite hasta ~135 KB por imagen
+const maxAnimado = () => (esChaty() ? 120 * 1024 : 950 * 1024)
 export const SEG_MAX = 8
 export const SEG_HD = 20 // el modo HD prioriza nitidez: dura menos para que quepa con más calidad
 export const SEG_SONIDO = 30 // duración máxima del sticker con sonido; si no cabe en el peso de WhatsApp se baja calidad y detalle antes de acortarlo
@@ -104,7 +105,7 @@ async function convertirAWebp(buffer, { animado = false, modo = 'completo', segu
     const origen = path.join(dir, 'entrada')
     fs.writeFileSync(origen, buffer)
     const salida = path.join(dir, 'salida.webp')
-    const maximo = animado ? MAX_ANIMADO : MAX_FIJO
+    const maximo = animado ? maxAnimado() : maxFijo()
     const escalera = calidad === 'hd' ? ESCALERA_HD : ESCALERA
     const inicio = Date.now()
     const dt = filtroTexto(dir, texto)

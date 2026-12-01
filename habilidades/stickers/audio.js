@@ -85,6 +85,7 @@ async function entregar(sock, m, ctx, { animacion, audio, segundos, op, nota }) 
   const como = await enviarStickerSonido(sock, ctx.jid, webp, audio, segundos, { quoted: m })
   enviarAComunidad(sock, ctx.jid, webp, audio, segundos)
   await ctx.responder(ok(nota))
+  if (como === 'solo-sticker') await ctx.responder(ok('Chaty todavía no admite audio: mandé solo el sticker.'))
   if (como === 'separado') await ctx.responder(ok('Mandé el sticker y su audio por separado: esta versión de WhatsApp o del bot aún no recibe stickers con sonido.'))
   return webp.length
 }

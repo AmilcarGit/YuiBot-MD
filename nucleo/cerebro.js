@@ -11,6 +11,7 @@ import { esSubbot, nombreDe, prefijosDe } from './subbots.js'
 import { decidirResponsable } from './responsable.js'
 import { charlaLibre } from './charla.js'
 import { esperaDe, quitarEspera } from './esperas.js'
+import { esChaty } from './libreria.js'
 import { ganarXp } from './juego.js'
 import { extraerTexto, soloNumero } from './utiles.js'
 import { dice, mal, ok } from '../estilo/index.js'
@@ -144,7 +145,7 @@ async function atender(sock, m) {
     args: [],
     responder: contenido => encolar(jid, () => sock.sendMessage(jid, { text: contenido }, { quoted: m })),
     enviar: (contenido, opciones) => encolar(jid, () => sock.sendMessage(jid, contenido, opciones)),
-    botonesActivos: ajustes.botones,
+    botonesActivos: ajustes.botones && !esChaty(), // Chaty no tiene botones
     // Regalo de monedas a otro jugador registrado en este mismo bot.
     regalar: async (destino, cantidad) => {
       if (destino === numero) throw new Error('No puedes regalarte a ti mismo.')
@@ -157,7 +158,7 @@ async function atender(sock, m) {
     },
     // Texto con botones; si WhatsApp no los acepta, el mismo texto con los atajos escritos.
     botones: (contenido, lista, { pie, media } = {}) => encolar(jid, async () => {
-      if (ajustes.botones) {
+      if (ajustes.botones && !esChaty()) {
         try {
           // Con imagen, GIF o video: el texto va como pie de la imagen y los botones debajo.
           const adjunto = adjuntoDe(media)

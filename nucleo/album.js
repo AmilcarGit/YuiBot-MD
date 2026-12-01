@@ -1,6 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 // Álbum de WhatsApp: varias imágenes juntas en una sola burbuja (albumMessage + cada imagen asociada a ese álbum).
 // Si esta Yui-Bails no conoce los álbumes, se envían las imágenes una por una.
+import { cargarLibreria } from './libreria.js'
 const pausa = ms => new Promise(r => setTimeout(r, ms))
 const MAX_BYTES = 6 * 1024 * 1024
 
@@ -15,7 +16,7 @@ async function bajar(item) {
 
 /** Envía las imágenes como álbum nativo. Lanza un error con motivo si no se pudo (sin haber enviado nada). */
 export async function albumNativo(sock, jid, items, opciones = {}, libreria = null) {
-  const yb = libreria || await import('yui-bails')
+  const yb = libreria || await cargarLibreria()
   const { generateWAMessageFromContent, generateWAMessage, proto } = { ...yb.default, ...yb }
   if (typeof generateWAMessageFromContent !== 'function' || typeof generateWAMessage !== 'function' || !proto?.Message) throw new Error('sin soporte: la librería no exporta lo necesario para álbumes')
   // Si el protocolo no trae estos campos, se perderían en silencio y saldrían imágenes sueltas: se comprueba antes.
