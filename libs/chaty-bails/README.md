@@ -17,11 +17,11 @@ eventos `connection.update`, `creds.update`, `messages.upsert`, `messages.update
 
 ## Vinculación
 `await sock.requestPairingCode('50499999999')` devuelve `CHATBOTS` (8 caracteres; se muestra `CHAT-BOTS`).
-También acepta código propio: `requestPairingCode(num, 'MICODIGO')`. El usuario lo ingresa en la app para aprobar.
+También acepta código propio: `requestPairingCode(num, 'MICODIGO')`. El usuario lo escribe en el chat oficial de Chaty para aprobar.
 
 ## Diferencias con WhatsApp real
 **Fotos:** se pueden enviar (`{ image: buffer, caption }`), recibir (`imageMessage`) y descargar (`downloadMediaMessage`). Solo JPG, PNG y WebP, de hasta ~135 KB (límite de Chaty); si pesa más lanza un error claro.
 Chaty solo tiene texto, foto y sticker: video, audio y documentos lanzan un error claro; reacciones se ignoran; las fotos no llevan pie (se envía la foto y luego el texto); no hay QR.
 
 ## Servidor
-Por defecto usa `https://chaty-bails.vercel.app` (placeholder). Cámbialo con `makeWASocket({ server })` o `CHATY_BAILS_SERVER`. Protocolo en `../PROTOCOL.md`.
+Por defecto usa `https://chaty-baileys.vercel.app`. Cámbialo con `makeWASocket({ server })` o `CHATY_BAILS_SERVER`. Protocolo en `../PROTOCOL.md`.

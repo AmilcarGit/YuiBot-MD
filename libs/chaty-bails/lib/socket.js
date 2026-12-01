@@ -110,7 +110,7 @@ function makeWASocket(config = {}) {
     const group = !!e.g, remoteJid = group ? e.chat + '@g.us' : e.from + '@s.whatsapp.net';
     const q = e.q ? { stanzaId: String(e.q.i), participant: e.q.f + '@s.whatsapp.net', quotedMessage: U.toBaileysContent(e.q.x) } : undefined;
     const msg = {
-      key: { remoteJid, fromMe: false, id: String(e.i), ...(group ? { participant: e.from + '@s.whatsapp.net' } : {}) },
+      key: { remoteJid, fromMe: false, id: String(e.mid != null ? e.mid : e.i), ...(group ? { participant: e.from + '@s.whatsapp.net' } : {}) },
       message: U.toBaileysContent(e.text, q),
       messageTimestamp: e.t, pushName: e.name || e.from, broadcast: false, _chat: e.chat
     };
@@ -125,9 +125,10 @@ function makeWASocket(config = {}) {
     emit('messages.upsert', { messages: [toWAMessage(e)], type: 'notify' });
   }
   const chats = new Map();   // jid -> id de chat en Chaty
+  const chatId = jid => chats.get(jid) || (U.isJidGroup(jid) ? jid.slice(0, jid.indexOf('@')) : U.phoneOf(jid));
   const target = jid => {
-    if (U.isJidGroup(jid)) return { chat: U.phoneOf(jid) };
     if (chats.has(jid)) return { chat: chats.get(jid) };
+    if (U.isJidGroup(jid)) return { chat: jid.slice(0, jid.indexOf('@')) };
     return { to: U.phoneOf(jid) };
   };
 
@@ -138,9 +139,9 @@ function makeWASocket(config = {}) {
     requestPairingCode,
     async sendMessage(jid, content, options = {}) {
       if (state !== 'open') throw new Boom('Connection Closed', U.DisconnectReason.connectionClosed);
-      if (content.delete) { const k = content.delete; await call('bot_del', { chat: chats.get(k.remoteJid) || U.phoneOf(k.remoteJid), id: +k.id, mode: 'all' }); return { key: k }; }
+      if (content.delete) { const k = content.delete; await call('bot_del', { chat: chatId(k.remoteJid), id: +k.id, mode: 'all' }); return { key: k }; }
       if (content.react) return undefined;   // Chaty no tiene reacciones: se ignoran sin romper el bot
-      if (content.edit) { const k = content.edit; await call('bot_edit', { chat: chats.get(k.remoteJid) || U.phoneOf(k.remoteJid), id: +k.id, text: String(content.text || '') }); return { key: k }; }
+      if (content.edit) { const k = content.edit; await call('bot_edit', { chat: chatId(k.remoteJid), id: +k.id, text: String(content.text || '') }); return { key: k }; }
       let text = U.fromBaileysContent(content);
       if (content.image && content.caption) text = U.fromBaileysContent({ text: content.caption }); // Chaty no tiene pie de foto: se manda la foto y luego el texto
       const q = options.quoted && options.quoted.key ? { reply: +options.quoted.key.id } : {};
@@ -154,7 +155,7 @@ function makeWASocket(config = {}) {
     async presenceSubscribe() {},
     async readMessages(keys) { const seen = new Set(); for (const k of keys || []) { const t = target(k.remoteJid), s = JSON.stringify(t); if (!seen.has(s)) { seen.add(s); await call('bot_read', t).catch(() => {}); } } },
     async groupMetadata(jid) {
-      const g = await call('bot_group', { chat: U.phoneOf(jid) });
+      const g = await call('bot_group', { chat: chatId(jid) });
       return { id: jid, subject: g.name, owner: g.admin ? g.admin + '@s.whatsapp.net' : undefined, creation: g.created, size: g.members.length, desc: '',
         participants: g.members.map(m => ({ id: m.id + '@s.whatsapp.net', admin: m.admin ? 'admin' : null, name: m.name })) };
     },

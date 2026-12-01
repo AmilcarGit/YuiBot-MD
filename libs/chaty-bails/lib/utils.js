@@ -17,8 +17,9 @@ const unixTimestampSeconds = (d = new Date()) => Math.floor(d.getTime() / 1000);
 const jidDecode = jid => {
   if (typeof jid !== 'string') return undefined;
   const i = jid.indexOf('@'); if (i < 0) return undefined;
-  const user = jid.slice(0, i).split(':')[0].split('_')[0];
-  return { user, server: jid.slice(i + 1), device: undefined };
+  const server = jid.slice(i + 1), raw = jid.slice(0, i);
+  const user = server === 's.whatsapp.net' ? raw.split(':')[0].split('_')[0] : raw;   // los ids de grupo de Chaty llevan guion bajo
+  return { user, server, device: undefined };
 };
 const jidEncode = (user, server = 's.whatsapp.net') => `${user}@${server}`;
 const jidNormalizedUser = jid => { const d = jidDecode(jid); return d ? jidEncode(d.user, d.server === 'c.us' ? 's.whatsapp.net' : d.server) : ''; };
