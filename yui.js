@@ -31,7 +31,7 @@ async function arrancar() {
   let numero = null
 
   if (!vinculada && ajustes.login === 'codigo') {
-    const dato = process.env.NUMERO_BOT || await preguntar('Número del bot con código de país: ')
+    const dato = process.env.NUMERO_BOT || process.env.BOT_NUMBER || await preguntar('Número del bot con código de país: ')
     numero = dato.replace(/\D/g, '')
   }
 
