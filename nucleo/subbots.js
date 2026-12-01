@@ -73,6 +73,13 @@ function vinculado(numero) {
 
 export async function restaurarSubbots() {
   if (!fs.existsSync(ajustes.sesionSubbots)) return
+  // BORRAR_SUBBOTS=1: borra todas las sesiones de sub-bots al arrancar (una sola vez; después quita la variable).
+  if (/^(1|si|true)$/i.test(process.env.BORRAR_SUBBOTS?.trim() || '')) {
+    const lista = fs.readdirSync(ajustes.sesionSubbots)
+    for (const numero of lista) fs.rmSync(path.join(ajustes.sesionSubbots, numero), { recursive: true, force: true })
+    console.log(`Sub-bots eliminados: ${lista.length}`)
+    return
+  }
   for (const numero of fs.readdirSync(ajustes.sesionSubbots)) {
     if (!vinculado(numero) || activos.size >= ajustes.maxSubbots) continue
     activos.set(numero, null)
