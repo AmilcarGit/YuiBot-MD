@@ -64,7 +64,10 @@ const pausados = new Map()
 export const _reiniciarIA = () => pausados.clear()
 
 async function metaAI(instrucciones, q) {
-  const consulta = limpiarRuta(`${instrucciones} ${q}`).slice(0, 2800)
+  // El límite recorta las instrucciones, nunca la pregunta (si se corta la pregunta, Meta AI responde cualquier cosa y dice ser Meta AI).
+  const pregunta = limpiarRuta(q).slice(-1200)
+  const reglas = limpiarRuta(instrucciones).slice(0, 2700 - pregunta.length)
+  const consulta = `${reglas} IMPORTANTE: tú eres la persona descrita arriba, nunca digas que eres Meta AI. Mensaje del usuario: ${pregunta}`
   const d = JSON.parse(await pedirTexto(`https://api.siputzx.my.id/api/ai/metaai?query=${encodeURIComponent(consulta)}`, 40000))
   if (d?.status === false) throw new Error(d.error || 'sin respuesta')
   return typeof d?.data === 'string' ? d.data : d?.data?.response || ''
