@@ -43,6 +43,7 @@ export default {
     maxAudioBytes: 16 * 1024 * 1024, // más pesado que esto va por enlace
     espera: 45000 // las APIs gratuitas de Render pueden tardar en "despertar"
   },
-  retardo: [800, 2000],
+  retardo: [800, 2000], // pausa entre mensajes seguidos (anti-spam)
+  retardoRapido: [120, 400], // pausa del primer mensaje cuando el chat estaba en reposo
   falsos: lista(process.env.FALSOS, '')
 }
