@@ -109,3 +109,15 @@ test('de punta a punta: el bot se vincula a Chaty, responde comandos y adapta fo
     if (previo.s == null) delete process.env.CHATY_BAILS_SERVER; else process.env.CHATY_BAILS_SERVER = previo.s
   }
 })
+
+test('partirTexto: un texto largo se parte en trozos que caben en Chaty y no pierde líneas', async () => {
+  const { partirTexto, MAX_TEXTO } = await import('../nucleo/chaty.js')
+  const lineas = Array.from({ length: 200 }, (_, i) => `• .comando${i} — descripción de ejemplo ${i}`)
+  const partes = partirTexto(lineas.join('\n'))
+  assert.ok(partes.length > 1)
+  assert.ok(partes.every(p => p.length <= MAX_TEXTO && p.trim()))
+  assert.equal(partes.join('\n'), lineas.join('\n'))
+  assert.deepEqual(partirTexto('hola'), ['hola'])
+  const enorme = partirTexto('a '.repeat(3000))
+  assert.ok(enorme.every(p => p.length <= MAX_TEXTO))
+})

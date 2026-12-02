@@ -8,6 +8,7 @@ import path from 'node:path'
 import { infoAnimacion } from './webpAnim.js'
 
 export const MAX_IMAGEN = 128 * 1024 // la librería rechaza ~135 KB: se deja margen
+export const MAX_TEXTO = 1500 // Chaty rechaza los mensajes muy largos ("Mensaje vacío o muy largo"): se parten en varios
 const CAMPOS_BOTONES = ['buttons', 'footer', 'templateButtons', 'sections', 'buttonText', 'listType', 'buttonsFormat', 'interactiveButtons', 'viewOnce']
 const NO_SOPORTADO = {
   video: ['🎬', 'video'], audio: ['🎧', 'audio'], document: ['📎', 'archivos'], ptv: ['🎬', 'video']
@@ -97,6 +98,26 @@ export async function adaptarContenido(contenido) {
   return limpio
 }
 
+/** Parte un texto largo en trozos de hasta `max` caracteres, cortando por saltos de línea (o por espacios si una línea es enorme). */
+export function partirTexto(texto, max = MAX_TEXTO) {
+  const t = String(texto ?? '')
+  if (t.length <= max) return [t]
+  const partes = []
+  let actual = ''
+  const meter = linea => {
+    while (linea.length > max) {
+      const corte = Math.max(linea.lastIndexOf(' ', max), Math.floor(max / 2))
+      if (actual) { partes.push(actual); actual = '' }
+      partes.push(linea.slice(0, corte)); linea = linea.slice(corte).replace(/^ /, '')
+    }
+    if (actual && actual.length + linea.length + 1 > max) { partes.push(actual); actual = '' }
+    actual = actual ? `${actual}\n${linea}` : linea
+  }
+  for (const linea of t.split('\n')) meter(linea)
+  if (actual) partes.push(actual)
+  return partes.filter(x => x.trim())
+}
+
 /** Envuelve sendMessage del socket de Chaty. Si un archivo no se puede adaptar, se responde con un aviso en texto en vez de fallar. */
 export function adaptarSocketChaty(sock) {
   if (sock.__chatyAdaptado) return sock
@@ -104,7 +125,13 @@ export function adaptarSocketChaty(sock) {
   const original = sock.sendMessage.bind(sock)
   sock.sendMessage = async (jid, contenido, opciones) => {
     try {
-      return await original(jid, await adaptarContenido(contenido), opciones)
+      const listo = await adaptarContenido(contenido)
+      if (typeof listo?.text === 'string' && listo.text.length > MAX_TEXTO && !listo.react && !listo.edit && !listo.delete) {
+        let ultimo
+        for (const [i, parte] of partirTexto(listo.text).entries()) ultimo = await original(jid, { ...listo, text: parte }, i === 0 ? opciones : { ...opciones, quoted: undefined })
+        return ultimo
+      }
+      return await original(jid, listo, opciones)
     } catch (error) {
       if (!/Chaty|foto|sticker|imagen/i.test(error.message) || contenido?.text != null) throw error
       console.error(`chaty: ${error.message}`)
