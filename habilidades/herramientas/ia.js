@@ -1,7 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import { mal } from '../../estilo/index.js'
 import { MAX_PREGUNTA, preguntarIA } from '../../nucleo/utilidades.js'
-import { sistemaDe } from '../../nucleo/charla.js'
+import { entregarRespuesta, instruccionesAcciones, sistemaDe } from '../../nucleo/charla.js'
 import { extraerTexto } from '../../nucleo/utiles.js'
 
 const ultimo = new Map()
@@ -27,8 +27,7 @@ export default {
     ultimo.set(ctx.numero, Date.now())
     try {
       await ctx.responder(`✨ ${pregunta.length > 60 ? 'Pensando…' : 'Déjame pensar…'}`).catch(() => {})
-      const r = await preguntarIA(pregunta, { sistema: sistemaDe(ctx.nombreBot) })
-      await ctx.responder(`🎀 ${r}`)
+      await entregarRespuesta(ctx, await preguntarIA(pregunta, { sistema: sistemaDe(ctx.nombreBot) + instruccionesAcciones(ctx.acciones?.()) }))
     } catch (error) {
       console.error(`ia: ${error.message}`)
       ultimo.delete(ctx.numero)

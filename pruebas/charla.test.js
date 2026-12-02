@@ -1,7 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { charlaLibre, REGLAS_IA, SISTEMA_IA, MAX_DIARIO, estado } from '../nucleo/charla.js'
+import { charlaLibre, REGLAS_IA, SISTEMA_IA, MAX_DIARIO, estado, separarAccion, instruccionesAcciones } from '../nucleo/charla.js'
 
 const crear = (extra = {}) => {
   const salidas = []
@@ -98,4 +98,33 @@ test('sub-bots no tienen IA: ni charla automática ni comandos de IA', async () 
     const h = (await import(`../habilidades/herramientas/${f}.js`)).default
     assert.equal(h.soloPrincipal, true, f)
   }
+})
+
+test('separarAccion: saca la marca [[cmd: ...]] y deja el texto', () => {
+  assert.deepEqual(separarAccion('Claro, busco el clima ☀️ [[cmd: clima  Lima Perú]]'), { texto: 'Claro, busco el clima ☀️', accion: { nombre: 'clima', args: 'Lima Perú' } })
+  assert.deepEqual(separarAccion('Hola'), { texto: 'Hola', accion: null })
+  assert.equal(separarAccion('[[CMD: ping]]').accion.nombre, 'ping')
+})
+
+test('instruccionesAcciones: lista los comandos o queda vacía', () => {
+  assert.equal(instruccionesAcciones([]), '')
+  assert.match(instruccionesAcciones([{ nombre: 'clima', ayuda: 'Clima de una ciudad' }]), /clima: Clima de una ciudad/)
+})
+
+test('la IA ejecuta el comando que pide y dice su frase', async () => {
+  const hechos = []
+  const { ctx, salidas } = crear({ acciones: () => [{ nombre: 'clima', ayuda: 'Clima' }], ejecutarComando: async (n, a) => { hechos.push([n, a]); return true } })
+  estado(ctx.usuario).acepto = 1
+  let sistema
+  await charlaLibre(ctx, { ahora: 1e12, ia: async (t, o) => { sistema = o.sistema; return 'Voy 🌤️ [[cmd: clima Lima]]' } })
+  assert.deepEqual(hechos, [['clima', ['Lima']]])
+  assert.deepEqual(salidas, ['🎀 Voy 🌤️'])
+  assert.match(sistema, /PUEDES EJECUTAR COMANDOS/)
+})
+
+test('si el comando pedido no existe y no hay texto, avisa en vez de callar', async () => {
+  const { ctx, salidas } = crear({ acciones: () => [], ejecutarComando: async () => false })
+  estado(ctx.usuario).acepto = 1
+  await charlaLibre(ctx, { ahora: 1e12, ia: async () => '[[cmd: inventado]]' })
+  assert.match(salidas[0], /No supe cómo ayudarte/)
 })

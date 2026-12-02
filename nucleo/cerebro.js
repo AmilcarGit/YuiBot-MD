@@ -10,6 +10,7 @@ import { vigilar } from './guardia.js'
 import { esSubbot, nombreDe, prefijosDe } from './subbots.js'
 import { decidirResponsable } from './responsable.js'
 import { charlaLibre } from './charla.js'
+import { accionesDisponibles, habilidadDe } from './acciones.js'
 import { esperaDe, quitarEspera } from './esperas.js'
 import { esChaty } from './libreria.js'
 import { ganarXp } from './juego.js'
@@ -146,6 +147,9 @@ async function atender(sock, m) {
     responder: contenido => encolar(jid, () => sock.sendMessage(jid, { text: contenido }, { quoted: m })),
     enviar: (contenido, opciones) => encolar(jid, () => sock.sendMessage(jid, contenido, opciones)),
     botonesActivos: ajustes.botones && !esChaty(), // Chaty no tiene botones
+    acciones: accionesDisponibles,
+    // La IA pide un comando en nombre del usuario: pasa por los mismos permisos que si lo escribiera él.
+    ejecutarComando: (nombre, args) => { const h = habilidadDe(nombre); return h ? ejecutarHabilidad(ctx, h, args) : false },
     // Regalo de monedas a otro jugador registrado en este mismo bot.
     regalar: async (destino, cantidad) => {
       if (destino === numero) throw new Error('No puedes regalarte a ti mismo.')
@@ -210,25 +214,30 @@ async function atender(sock, m) {
   const habilidad = habilidades.get((nombre || '').toLowerCase())
   if (!habilidad) return
 
-  Object.assign(ctx, { prefijo, args, comando: habilidad.nombre })
+  ctx.prefijo = prefijo
+  await ejecutarHabilidad(ctx, habilidad, args)
+}
 
-  if (grupo && c.soloAdmin && !esAdmin && !esDueno) return
+/** Aplica los permisos de la habilidad y la ejecuta; devuelve true si llegó a correr. */
+async function ejecutarHabilidad(ctx, habilidad, args) {
+  const { sock, m, grupo, esDueno, esAdmin, usuario: u, chat: c, prefijo } = ctx
+  Object.assign(ctx, { args, comando: habilidad.nombre })
+
+  if (grupo && c.soloAdmin && !esAdmin && !esDueno) return false
   // Funciones que solo tiene el bot principal (por ejemplo la IA): los sub-bots no las ofrecen.
-  if (habilidad.soloPrincipal && ctx.esSubbot) return ctx.responder(mal('Esa función solo está en el bot principal.'))
-  if (habilidad.soloDueno && !esDueno) return ctx.responder(mal(dice('soloDueno')))
-  if (habilidad.soloGrupo && !grupo) return ctx.responder(mal(dice('soloGrupo')))
-  if (habilidad.soloPrivado && grupo) return ctx.responder(mal(dice('soloPrivado')))
-  if (habilidad.soloAdmin && !esAdmin && !esDueno) {
-    return ctx.responder(mal(dice('soloAdmin')))
-  }
-  if (habilidad.registro && !u.registrado) {
-    return ctx.responder(mal(dice('registro', { prefijo })))
-  }
+  if (habilidad.soloPrincipal && ctx.esSubbot) return ctx.responder(mal('Esa función solo está en el bot principal.')).then(() => false)
+  if (habilidad.soloDueno && !esDueno) return ctx.responder(mal(dice('soloDueno'))).then(() => false)
+  if (habilidad.soloGrupo && !grupo) return ctx.responder(mal(dice('soloGrupo'))).then(() => false)
+  if (habilidad.soloPrivado && grupo) return ctx.responder(mal(dice('soloPrivado'))).then(() => false)
+  if (habilidad.soloAdmin && !esAdmin && !esDueno) return ctx.responder(mal(dice('soloAdmin'))).then(() => false)
+  if (habilidad.registro && !u.registrado) return ctx.responder(mal(dice('registro', { prefijo }))).then(() => false)
 
   try {
     await habilidad.ejecutar(sock, m, ctx)
+    return true
   } catch (error) {
     console.error(`Error en ${habilidad.nombre}:`, error)
     await ctx.responder(mal(dice('fallo')))
+    return false
   }
 }
