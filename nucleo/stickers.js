@@ -23,7 +23,8 @@ const motivoFfmpeg = stderr => {
 }
 
 const ejecutar = (cmd, args, timeout = 90000) => new Promise((resolver, rechazar) => {
-  execFile(cmd, args, { timeout, maxBuffer: 1 << 22 }, (error, stdout, stderr) => (error ? rechazar(Object.assign(error, { stderr, message: motivoFfmpeg(stderr) || error.message })) : resolver(stdout)))
+  if (cmd === 'ffmpeg' && args[0] === '-y') args = ['-y', '-threads', '2', '-filter_threads', '1', ...args.slice(1)]
+  execFile(cmd, args, { timeout, maxBuffer: 1 << 22 }, (error, stdout, stderr) => (error ? rechazar(Object.assign(error, { stderr, message: motivoFfmpeg(stderr) || (error.signal ? `ffmpeg se detuvo (${error.signal}${error.killed ? ', tiempo o memoria agotados' : ''})` : `ffmpeg falló (código ${error.code})`) })) : resolver(stdout)))
 })
 
 let ffmpegOk
@@ -277,7 +278,15 @@ export async function ondaDeAudio(buffer, segundos = SEG_MAX, extra = {}) {
   const azar = crypto.createHash('md5').update(buffer).digest().readUInt32BE(0)
   const { estilo, paleta } = elegirEstilo(rasgos, azar)
   if (resto.info) { resto.info.estilo = estilo; resto.info.paleta = paleta.nombre }
-  return aWebp(buffer, { animado: true, filtro: grafoAudio(estilo, paleta, previo), segundos, ...resto })
+  try {
+    return await aWebp(buffer, { animado: true, filtro: grafoAudio(estilo, paleta, previo), segundos, ...resto })
+  } catch (error) {
+    // Si el dibujo completo no corre en este servidor (poca memoria o ffmpeg antiguo), se usa uno ligero: ondas sin brillo.
+    if (!/ffmpeg/.test(error.message)) throw error
+    console.error(`saudio: ${error.message}; se usa el dibujo ligero`)
+    const ligero = `[0:a]${previo}showwaves=s=512x512:mode=cline:rate={fps}:colors=${paleta.a}|${paleta.b},colorkey=0x000000:0.12:0.1[k];color=c=${paleta.fondo}:s=512x512:r={fps}[bg];[bg][k]overlay=shortest=1,format=rgba`
+    return aWebp(buffer, { animado: true, filtro: ligero, segundos, ...resto })
+  }
 }
 
 // ── Metadatos (nombre del paquete y autor) dentro del WebP ───────────────────
