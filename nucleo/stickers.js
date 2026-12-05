@@ -410,3 +410,55 @@ export function firmaSticker({ bot, creador = 'AmilcarGit', solicitante, lugar =
 
 /** ¿Es un WebP? (los stickers ya vienen listos: solo hace falta cambiarles la firma, sin recodificar) */
 export const esWebp = b => b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP'
+
+// ── Stickers de texto (como el buscador de stickers de WhatsApp: una palabra o frase grande sobre fondo transparente) ──
+export const ESTILOS_TEXTO = ['pop', 'neon', 'contorno', 'sombra', 'bloque']
+export const COLORES_TEXTO = { rosa: 'ff4fa3', rojo: 'ff3b3b', naranja: 'ff9f1c', amarillo: 'ffd60a', verde: '2ee66b', celeste: '22d3ee', azul: '3b82f6', morado: 'a855f7', blanco: 'ffffff', negro: '111111' }
+
+/** Deja solo lo que la fuente puede dibujar: los emojis salen como cuadritos, así que se quitan. */
+export const limpiarTextoSticker = t => String(t ?? '')
+  .replace(/[\u{10000}-\u{10FFFF}←-⯿️‍⃣]/gu, '')
+  .replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
+
+/** Tamaño de letra que hace caber el texto en 512×512 (la fuente en negrita mide ≈0.68 de su tamaño por letra). */
+export function tamanoTexto(lineas, margen = 0) {
+  const ancho = Math.max(...lineas.map(l => Array.from(l).length), 1)
+  const util = 470 - margen
+  return Math.max(26, Math.min(150, Math.floor(util / (0.64 * ancho)), Math.floor(util / (lineas.length * 1.3))))
+}
+
+/** Filtro de ffmpeg de cada estilo. `archivo` contiene el texto (así no hay que escapar nada). */
+export function grafoTexto({ archivo, fuente = '', tam, estilo, color }) {
+  const esc = r => r.replace(/\\/g, '/').replace(/:/g, '\\:')
+  const base = `fontfile='${esc(fuente)}':textfile='${esc(archivo)}':fontsize=${tam}:line_spacing=${Math.round(tam * 0.12)}:x=(w-text_w)/2:y=(h-text_h)/2:text_align=center`
+  const dibujo = {
+    pop: `drawtext=${base}:fontcolor=0x${color}:borderw=${Math.max(5, Math.round(tam / 9))}:bordercolor=black:shadowx=5:shadowy=6:shadowcolor=black@0.45`,
+    contorno: `drawtext=${base}:fontcolor=0x${color}:borderw=${Math.max(8, Math.round(tam / 6))}:bordercolor=white:shadowx=3:shadowy=4:shadowcolor=black@0.35`,
+    sombra: `drawtext=${base}:fontcolor=white:borderw=3:bordercolor=black@0.9:shadowx=${Math.round(tam / 9)}:shadowy=${Math.round(tam / 9)}:shadowcolor=0x${color}`,
+    bloque: `drawtext=${base}:fontcolor=${color === 'ffffff' || color === 'ffd60a' ? 'black' : 'white'}:box=1:boxcolor=0x${color}:boxborderw=${Math.round(tam * 0.35)}`,
+    neon: `drawtext=${base}:fontcolor=0x${color}:borderw=2:bordercolor=white@0.85`
+  }[estilo] ?? ''
+  const glow = estilo === 'neon' ? ',split[a][b];[b]gblur=sigma=11,colorchannelmixer=aa=2[g];[g][a]overlay=format=auto' : ''
+  return `${dibujo},format=rgba${glow},format=rgba`
+}
+
+/** Texto → sticker WebP (512×512 transparente), dibujado aquí mismo sin servicios externos. */
+export async function textoASticker(texto, { estilo = 'pop', color = 'ffffff' } = {}) {
+  const limpio = limpiarTextoSticker(texto)
+  if (!limpio) throw new Error('El texto no tiene letras que pueda dibujar (los emojis no se pueden).')
+  const lineas = partirTexto(limpio, 11)
+  const fuente = fuenteTexto()
+  if (!fuente) throw new Error('Falta una fuente de letras en el servidor.')
+  return conTemporal(async dir => {
+    const archivo = path.join(dir, 'texto.txt'); const salida = path.join(dir, 'salida.webp')
+    fs.writeFileSync(archivo, lineas.join('\n'))
+    const tam = tamanoTexto(lineas, estilo === 'bloque' ? 120 : 0)
+    const filtro = grafoTexto({ archivo, fuente, tam, estilo, color })
+    for (const q of [90, 75, 55, 35]) {
+      await ejecutar('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=0x00000000:s=${LADO}x${LADO}:d=0.1,format=rgba`, '-vf', filtro, '-frames:v', '1', '-c:v', 'libwebp', '-q:v', String(q), '-compression_level', '6', salida])
+      const d = fs.readFileSync(salida)
+      if (d.length <= maxFijo()) return d
+    }
+    throw new Error('El sticker quedó demasiado pesado.')
+  })
+}
