@@ -6,6 +6,7 @@ import { procesar } from './cerebro.js'
 import { eventosGrupo } from './grupos.js'
 import { cargarLibreria, esChaty } from './libreria.js'
 import { adaptarSocketChaty } from './chaty.js'
+import { escucharEtiquetas } from './etiquetas.js'
 
 const registro = pino({ level: 'silent' })
 const MAX_CODIGOS = 3
@@ -73,6 +74,7 @@ export async function conectar(opciones) {
 
   sock.ev.on('creds.update', saveCreds)
   sock.ev.on('messages.upsert', evento => procesar(sock, evento))
+  escucharEtiquetas(sock)
   sock.ev.on('group-participants.update', evento => eventosGrupo(sock, evento).catch(() => {}))
 
   sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
