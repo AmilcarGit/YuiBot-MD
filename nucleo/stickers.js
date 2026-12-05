@@ -18,8 +18,8 @@ export const SEG_SONIDO = 30 // duración máxima del sticker con sonido; si no 
 const motivoFfmpeg = stderr => {
   const t = String(stderr || '')
   if (/image data not found|Invalid data found/i.test(t)) return 'No pude leer ese archivo (¿es un sticker animado o un archivo dañado?).'
-  const l = t.split('\n').map(x => x.trim()).filter(x => x && !/^\[.*\]\s*$/.test(x)).at(-1)
-  return l ? `ffmpeg: ${l.slice(0, 160)}` : ''
+  const ls = t.split('\n').map(x => x.trim()).filter(x => x && !/^\[.*\]\s*$/.test(x)).slice(-2)
+  return ls.length ? `ffmpeg: ${ls.join(' › ').slice(0, 200)}` : ''
 }
 
 const ejecutar = (cmd, args, timeout = 90000) => new Promise((resolver, rechazar) => {
@@ -427,19 +427,20 @@ export function tamanoTexto(lineas, margen = 0) {
   return Math.max(26, Math.min(150, Math.floor(util / (0.64 * ancho)), Math.floor(util / (lineas.length * 1.3))))
 }
 
-/** Filtro de ffmpeg de cada estilo. `archivo` contiene el texto (así no hay que escapar nada). */
-export function grafoTexto({ archivo, fuente = '', tam, estilo, color }) {
+/** Filtro de ffmpeg de cada estilo. `archivos` tiene una línea de texto por archivo (así no hay que escapar nada y cada línea se centra sola, sin depender de la versión de ffmpeg). */
+export function grafoTexto({ archivos, fuente = '', tam, estilo, color }) {
   const esc = r => r.replace(/\\/g, '/').replace(/:/g, '\\:')
-  const base = `fontfile='${esc(fuente)}':textfile='${esc(archivo)}':fontsize=${tam}:line_spacing=${Math.round(tam * 0.12)}:x=(w-text_w)/2:y=(h-text_h)/2:text_align=center`
-  const dibujo = {
-    pop: `drawtext=${base}:fontcolor=0x${color}:borderw=${Math.max(5, Math.round(tam / 9))}:bordercolor=black:shadowx=5:shadowy=6:shadowcolor=black@0.45`,
-    contorno: `drawtext=${base}:fontcolor=0x${color}:borderw=${Math.max(8, Math.round(tam / 6))}:bordercolor=white:shadowx=3:shadowy=4:shadowcolor=black@0.35`,
-    sombra: `drawtext=${base}:fontcolor=white:borderw=3:bordercolor=black@0.9:shadowx=${Math.round(tam / 9)}:shadowy=${Math.round(tam / 9)}:shadowcolor=0x${color}`,
-    bloque: `drawtext=${base}:fontcolor=${color === 'ffffff' || color === 'ffd60a' ? 'black' : 'white'}:box=1:boxcolor=0x${color}:boxborderw=${Math.round(tam * 0.35)}`,
-    neon: `drawtext=${base}:fontcolor=0x${color}:borderw=2:bordercolor=white@0.85`
-  }[estilo] ?? ''
+  const alto = Math.round(tam * 1.25)
+  const capa = {
+    pop: `fontcolor=0x${color}:borderw=${Math.max(5, Math.round(tam / 9))}:bordercolor=black:shadowx=5:shadowy=6:shadowcolor=black@0.45`,
+    contorno: `fontcolor=0x${color}:borderw=${Math.max(8, Math.round(tam / 6))}:bordercolor=white:shadowx=3:shadowy=4:shadowcolor=black@0.35`,
+    sombra: `fontcolor=white:borderw=3:bordercolor=black@0.9:shadowx=${Math.round(tam / 9)}:shadowy=${Math.round(tam / 9)}:shadowcolor=0x${color}`,
+    bloque: `fontcolor=${color === 'ffffff' || color === 'ffd60a' ? 'black' : 'white'}:box=1:boxcolor=0x${color}:boxborderw=${Math.round(tam * 0.35)}`,
+    neon: `fontcolor=0x${color}:borderw=2:bordercolor=white@0.85`
+  }[estilo] ?? 'fontcolor=white'
+  const dibujo = archivos.map((a, i) => `drawtext=fontfile='${esc(fuente)}':textfile='${esc(a)}':fontsize=${tam}:x=(w-text_w)/2:y=(h-${alto * archivos.length})/2+${i * alto}:${capa}`).join(',')
   const glow = estilo === 'neon' ? ',split[a][b];[b]gblur=sigma=11,colorchannelmixer=aa=2[g];[g][a]overlay=format=auto' : ''
-  return `${dibujo},format=rgba${glow},format=rgba`
+  return `format=rgba,${dibujo}${glow},format=rgba`
 }
 
 /** Texto → sticker WebP (512×512 transparente), dibujado aquí mismo sin servicios externos. */
@@ -450,10 +451,10 @@ export async function textoASticker(texto, { estilo = 'pop', color = 'ffffff' } 
   const fuente = fuenteTexto()
   if (!fuente) throw new Error('Falta una fuente de letras en el servidor.')
   return conTemporal(async dir => {
-    const archivo = path.join(dir, 'texto.txt'); const salida = path.join(dir, 'salida.webp')
-    fs.writeFileSync(archivo, lineas.join('\n'))
+    const salida = path.join(dir, 'salida.webp')
+    const archivos = lineas.map((l, i) => { const a = path.join(dir, `texto${i}.txt`); fs.writeFileSync(a, l); return a })
     const tam = tamanoTexto(lineas, estilo === 'bloque' ? 120 : 0)
-    const filtro = grafoTexto({ archivo, fuente, tam, estilo, color })
+    const filtro = grafoTexto({ archivos, fuente, tam, estilo, color })
     for (const q of [90, 75, 55, 35]) {
       await ejecutar('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=0x00000000:s=${LADO}x${LADO}:d=0.1,format=rgba`, '-vf', filtro, '-frames:v', '1', '-c:v', 'libwebp', '-q:v', String(q), '-compression_level', '6', salida])
       const d = fs.readFileSync(salida)

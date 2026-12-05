@@ -28,7 +28,8 @@ test('cada estilo genera un WebP real y liviano', async () => {
     assert.ok(esWebp(w) && w.length < 300 * 1024, e)
   }
   await assert.rejects(textoASticker('😀'), /no tiene letras/)
-  assert.match(grafoTexto({ archivo: 'a:b.txt', fuente: '/f.ttf', tam: 50, estilo: 'neon', color: 'fff' }), /gblur/)
+  assert.equal(grafoTexto({ archivos: ['a'], fuente: '/f.ttf', tam: 50, estilo: 'pop', color: 'fff' }).includes('text_align'), false)
+  assert.match(grafoTexto({ archivos: ['a:b.txt', 'c.txt'], fuente: '/f.ttf', tam: 50, estilo: 'neon', color: 'fff' }), /gblur/)
 })
 test('.stexto: guía sin texto, rechaza largos y envía un sticker', async () => {
   const r = []; const base = { prefijo: '.', numero: '51', usuario: {}, responder: async t => r.push(t), enviar: async c => r.push(c) }

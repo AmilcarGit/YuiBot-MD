@@ -56,7 +56,7 @@ export default {
       const f = firmaSticker({ bot: ajustes.nombre, solicitante: solicitanteDe(ctx, m), tipo: 'sticker' })
       await ctx.enviar({ sticker: conMetadatos(webp, f.pack, f.autor, f.emojis) }, { quoted: m })
     } catch (error) {
-      console.error(`stexto: ${error.message}`)
+      console.error(`stexto: ${error.message}`, String(error.stderr || '').slice(0, 800))
       await ctx.responder(mal(`No pude crear ese sticker (•́︵•̀)\n🔎 ${String(error.message).split('\n')[0].slice(0, 120)}`))
     }
   }
