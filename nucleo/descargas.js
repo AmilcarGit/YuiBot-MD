@@ -267,5 +267,27 @@ export async function ytmp4Local(enlace, { maxMb = 60 } = {}) {
   }
 }
 
+/** Audio MP3 de YouTube bajado aquí mismo con yt-dlp (respaldo cuando las APIs externas fallan). Devuelve { buffer, titulo } o null si yt-dlp no está instalado. */
+export async function ytaudioLocal(enlace, { maxBytes = 16 * 1024 * 1024 } = {}) {
+  if (!(await hayYtdlp())) return null
+  const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'yui-a-'))
+  const base = ['--no-playlist', '--no-warnings', '--max-filesize', `${Math.ceil(maxBytes / 1048576) + 8}M`, '-x', '--audio-format', 'mp3', '--audio-quality', '5',
+    '-o', path.join(carpeta, '%(id)s.%(ext)s'), '--print', '%(title)s', '--print', 'after_move:filepath', '--no-simulate']
+  try {
+    let salida
+    try { salida = await ejecutar('yt-dlp', ['--js-runtimes', 'node', ...base, enlace]) } catch (error) {
+      if (!/no such option|unrecognized arguments/i.test(String(error.stderr))) throw error
+      salida = await ejecutar('yt-dlp', [...base, enlace]) // yt-dlp antiguo, sin --js-runtimes
+    }
+    const [titulo, archivo] = salida.trim().split('\n').slice(-2)
+    if (!archivo || !fs.existsSync(archivo)) throw new Error('no se pudo bajar el audio')
+    const buffer = fs.readFileSync(archivo)
+    if (!buffer.length || buffer.length > maxBytes) throw new Error('el audio está vacío o pesa demasiado')
+    return { buffer, titulo: titulo || '' }
+  } catch (error) {
+    throw new Error(String(error.stderr || error.message).split('\n').filter(Boolean).pop()?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, '').slice(0, 120) || 'yt-dlp falló')
+  } finally { fs.rmSync(carpeta, { recursive: true, force: true }) }
+}
+
 /** Borra el archivo temporal de una descarga local. */
 export const limpiarLocal = d => d?.carpeta && fs.rmSync(d.carpeta, { recursive: true, force: true })

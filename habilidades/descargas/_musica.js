@@ -36,7 +36,7 @@ export function crearMusica(p) {
 
       // Con nombre: resultados para elegir.
       let lista
-      try { lista = await p.buscar(consulta) } catch (error) { console.error(`${p.nombre} buscar: ${error.message}`); return ctx.responder(mal(`No pude buscar en ${p.titulo} ahora mismo (•́︵•̀)\n🔎 ${motivo(error)}`)) }
+      try { lista = await p.buscar(consulta) } catch (error) { console.error(`${p.nombre} buscar: ${error.message}`); return ctx.responder(mal(`No pude buscar en ${p.titulo} ahora mismo (•́︵•̀)\n🔎 ${motivo(error)}${p.respaldo ? `\n💡 ${p.respaldo.replace('{p}', ctx.prefijo)}` : ''}`)) }
       if (!lista.length) return ctx.responder(mal(`No encontré nada en ${p.titulo} con "${consulta.slice(0, 40)}".`))
       const linea = x => [x.artista, x.duracion].filter(Boolean).join(' · ')
       if (!ctx.botonesActivos) return ctx.responder(caja(`${p.titulo}: ${consulta}`, lista.map((x, i) => `${i + 1}. ${x.titulo}\n   ${linea(x)}\n   ${ctx.prefijo}${p.nombre} ${x.url}`)))

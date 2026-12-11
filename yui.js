@@ -9,6 +9,7 @@ import { iniciarSincro } from './nucleo/sincro.js'
 import { limpiarTemporal } from './nucleo/temporal.js'
 import { restaurarSubbots } from './nucleo/subbots.js'
 import { preguntar } from './nucleo/utiles.js'
+import { execFile } from 'child_process'
 
 process.on('unhandledRejection', e => console.error(e))
 process.on('uncaughtException', e => console.error(e))
@@ -23,6 +24,8 @@ process.on('SIGTERM', salir)
 
 async function arrancar() {
   limpiarTemporal()
+  // yt-dlp se actualiza solo al arrancar (YouTube cambia a menudo); si no está instalado, no pasa nada.
+  execFile('yt-dlp', ['-U'], { timeout: 60000 }, () => {}).on('error', () => {})
   await iniciarMemoria()
   await iniciarCargador()
   iniciarSincro()

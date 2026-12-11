@@ -99,7 +99,7 @@ export async function conectar(opciones) {
 
     // Tras vincular, WhatsApp pide reiniciar la conexión al instante; el resto de fallos espera más cada vez.
     const reinicio = codigo === DisconnectReason.restartRequired
-    const espera = reinicio ? 500 : Math.min(3000 * 2 ** estado.intentos++, 60000)
+    const espera = reinicio ? 500 : Math.min(1500 * 2 ** estado.intentos++, 60000)
     setTimeout(() => {
       conectar(opciones).catch(error => console.error(error.message))
     }, espera)

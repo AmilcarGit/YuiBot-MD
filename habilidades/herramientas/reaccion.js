@@ -1,6 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import { caja, mal } from '../../estilo/index.js'
 import { REACCIONES, bajar, nombresReaccion, reaccionDe, reaccionGif } from '../../nucleo/delirius.js'
+import { gifAMp4 } from '../../nucleo/stickers.js'
 import { conBotones } from '../../nucleo/botones.js'
 import { soloNumero } from '../../nucleo/utiles.js'
 import { objetivos } from '../grupo/_comun.js'
@@ -32,7 +33,9 @@ export default {
       let url = await reaccionGif(clave)
       // La web (https) no puede mostrar un video http: se incrusta en la respuesta.
       let video = { url }
-      if (ctx.web) video = await bajar(url, 3 * 1024 * 1024).catch(() => ({ url: url.replace(/^http:/, 'https:') }))
+      // Los GIF de los servicios de respaldo se pasan a MP4 para que WhatsApp los reproduzca solos.
+      if (/\.gif(\?|$)/i.test(url)) video = await gifAMp4(await bajar(url, 6 * 1024 * 1024))
+      else if (ctx.web) video = await bajar(url, 3 * 1024 * 1024).catch(() => ({ url: url.replace(/^http:/, 'https:') }))
       await ctx.enviar({ video, mimetype: 'video/mp4', gifPlayback: true, caption: pie, mentions: ctx.web ? undefined : [yo, ...otros].filter(Boolean) }, { quoted: m })
     } catch (error) {
       console.error(`reaccion ${clave}: ${error.message}`)

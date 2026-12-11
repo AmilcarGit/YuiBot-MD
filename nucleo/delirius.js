@@ -91,11 +91,32 @@ for (const [api, r] of Object.entries(REACCIONES)) for (const n of [api, ...r.es
 export const nombresReaccion = () => [...INDICE_REACCION.keys()]
 export const reaccionDe = palabra => INDICE_REACCION.get(String(palabra || '').toLowerCase()) || null
 
+// Si Delirius no tiene ese GIF (HTTP 404) se prueba con nekos.best y waifu.pics, que devuelven .gif (la reacción lo pasa a MP4).
+const NEKOS = { hug: 'hug', kiss: 'kiss', pat: 'pat', cuddle: 'cuddle', handhold: 'handhold', highfive: 'highfive', poke: 'poke', tickle: 'tickle', wink: 'wink', nom: 'nom', bite: 'bite', slap: 'slap', kick: 'kick', yeet: 'yeet', cry: 'cry', dance: 'dance', happy: 'happy', smile: 'smile', blush: 'blush', pout: 'pout', smug: 'smug', glomp: 'hug', bonk: 'punch', kill: 'shoot', cringe: 'facepalm', angry: 'stare' }
+const WAIFU = { hug: 'hug', kiss: 'kiss', pat: 'pat', cuddle: 'cuddle', handhold: 'handhold', highfive: 'highfive', poke: 'poke', wink: 'wink', nom: 'nom', bite: 'bite', lick: 'lick', slap: 'slap', kick: 'kick', bonk: 'bonk', bully: 'bully', yeet: 'yeet', kill: 'kill', cry: 'cry', dance: 'dance', happy: 'happy', smile: 'smile', blush: 'blush', smug: 'smug', cringe: 'cringe', glomp: 'glomp' }
+
+async function gifDe(url, extraer) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(12000), headers: { 'User-Agent': 'YuiBot-MD/1.0' } })
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  const enlace = extraer(await r.json())
+  if (!/^https?:\/\//.test(enlace || '')) throw new Error('sin GIF')
+  return enlace
+}
+
 export async function reaccionGif(nombre) {
-  const d = await delirius(`/reactions/${nombre}`)
-  const url = d.data?.url
-  if (!/^https?:\/\//.test(url || '')) throw new Error('No me dieron el GIF')
-  return url
+  const errores = []
+  try {
+    const d = await delirius(`/reactions/${nombre}`)
+    const url = d.data?.url
+    if (/^https?:\/\//.test(url || '')) return url
+    errores.push('Delirius: sin GIF')
+  } catch (error) { errores.push(error.message) }
+  const alternativas = [
+    NEKOS[nombre] && (() => gifDe(`https://nekos.best/api/v2/${NEKOS[nombre]}`, d => d.results?.[0]?.url)),
+    WAIFU[nombre] && (() => gifDe(`https://api.waifu.pics/sfw/${WAIFU[nombre]}`, d => d.url))
+  ].filter(Boolean)
+  for (const intentar of alternativas) { try { return await intentar() } catch (error) { errores.push(error.message) } }
+  throw new Error(errores[0] || 'No me dieron el GIF')
 }
 
 // ── Descargas de redes sociales ─────────────────────────────────────────────────────

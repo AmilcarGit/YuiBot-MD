@@ -1,6 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 // Conversión de imágenes, videos y audios a stickers de WhatsApp con ffmpeg (WebP 512×512 + metadatos EXIF).
 import { execFile } from 'child_process'
+import { memoria as memoriaDisponible } from './sistema.js'
 import crypto from 'crypto'
 import fs from 'fs'
 import os from 'os'
@@ -84,7 +85,8 @@ const ESCALERA_HD = [[24, 92, 512], [20, 84, 512], [20, 74, 512], [15, 68, 512],
 const LIMITE_MS = 110000
 
 // Cuántos stickers animados se preparan a la vez: más que los núcleos del servidor solo hace que todos tarden más.
-const CUPOS = Math.max(1, Math.min(3, Number(process.env.STICKERS_SIMULTANEOS) || os.cpus().length))
+// También se limita por memoria (cada ffmpeg usa unos 600 MB): en un contenedor de 1 GB, uno solo a la vez.
+const CUPOS = Math.max(1, Math.min(3, Number(process.env.STICKERS_SIMULTANEOS) || Math.min(os.cpus().length, Math.floor(memoriaDisponible().total / (600 * 1048576)))))
 let activos = 0
 const espera = []
 const conCupo = async tarea => {
@@ -461,5 +463,15 @@ export async function textoASticker(texto, { estilo = 'pop', color = 'ffffff' } 
       if (d.length <= maxFijo()) return d
     }
     throw new Error('El sticker quedó demasiado pesado.')
+  })
+}
+
+/** GIF → MP4 (WhatsApp no reproduce GIF sueltos, solo video con gifPlayback). */
+export async function gifAMp4(buffer) {
+  return conTemporal(async dir => {
+    const origen = path.join(dir, 'entrada.gif'); const salida = path.join(dir, 'salida.mp4')
+    fs.writeFileSync(origen, buffer)
+    await ejecutar('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', origen, '-movflags', 'faststart', '-pix_fmt', 'yuv420p', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-an', salida], 60000)
+    return fs.readFileSync(salida)
   })
 }
