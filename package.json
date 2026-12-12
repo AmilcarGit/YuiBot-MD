@@ -7,6 +7,7 @@
   "author": "AmilcarGit",
   "scripts": {
     "start": "node yui.js",
+    "inicio": "node inicio.js",
     "test": "node --test"
   },
   "engines": {

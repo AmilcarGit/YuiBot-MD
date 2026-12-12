@@ -10,6 +10,7 @@ import { limpiarTemporal } from './nucleo/temporal.js'
 import { restaurarSubbots } from './nucleo/subbots.js'
 import { preguntar } from './nucleo/utiles.js'
 import { execFile } from 'child_process'
+import { cuadroInicio } from './nucleo/arranque.js'
 
 process.on('unhandledRejection', e => console.error(e))
 process.on('uncaughtException', e => console.error(e))
@@ -23,6 +24,7 @@ process.on('SIGINT', salir)
 process.on('SIGTERM', salir)
 
 async function arrancar() {
+  console.log(cuadroInicio({ nombre: ajustes.nombre }))
   limpiarTemporal()
   // yt-dlp se actualiza solo al arrancar (YouTube cambia a menudo); si no está instalado, no pasa nada.
   execFile('yt-dlp', ['-U'], { timeout: 60000 }, () => {}).on('error', () => {})
