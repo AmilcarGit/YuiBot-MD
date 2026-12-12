@@ -71,6 +71,9 @@ function filtroTexto(dir, texto) {
 }
 
 /** Quién pidió el sticker: su nombre registrado, si no su nombre de WhatsApp y, si tampoco, su número. */
+/** Nombre de paquete y autor que la persona fijó con .paquete (vacío si no fijó nada). */
+export const paqueteDe = ctx => ({ pack: String(ctx?.usuario?.paquete?.pack || ''), autor: String(ctx?.usuario?.paquete?.autor || '') })
+
 export function solicitanteDe(ctx, m) {
   const nombre = String(ctx?.usuario?.nombre || '').trim() || String(m?.pushName || '').trim()
   if (nombre) return nombre.slice(0, 30)

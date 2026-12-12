@@ -1,7 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import ajustes from '../../ajustes.js'
 import { mal, ok } from '../../estilo/index.js'
-import { solicitanteDe, aWebp, conMetadatos, esWebp, firmaSticker, duracion, hayFfmpeg, SEG_MAX } from '../../nucleo/stickers.js'
+import { solicitanteDe, paqueteDe, aWebp, conMetadatos, esWebp, firmaSticker, duracion, hayFfmpeg, SEG_MAX } from '../../nucleo/stickers.js'
 import { buscarMedio, descargar, lugarDe, resolverCanal, soltarTurno, tomarTurno } from './_comun.js'
 
 const MAX_MB = 12
@@ -35,7 +35,7 @@ export default {
       const yaSticker = (medio.tipo === 'stickerMessage' || /webp/.test(mime)) && esWebp(buffer)
       const largo = esVideo && !yaSticker ? await duracion(buffer) : null
       const webp = yaSticker ? buffer : await aWebp(buffer, { animado: esVideo, modo: recorte ? 'recorte' : 'completo', segundos: Math.min(SEG_MAX, largo || SEG_MAX) })
-      const f = firmaSticker({ bot: ajustes.nombre, solicitante: solicitanteDe(ctx, m), lugar: await lugarDe(sock, ctx), tipo: esVideo ? 'animado' : 'sticker', segundos: esVideo && !yaSticker ? Math.min(SEG_MAX, largo || SEG_MAX) : null, pack, autor })
+      const f = firmaSticker({ bot: ajustes.nombre, solicitante: solicitanteDe(ctx, m), lugar: await lugarDe(sock, ctx), tipo: esVideo ? 'animado' : 'sticker', segundos: esVideo && !yaSticker ? Math.min(SEG_MAX, largo || SEG_MAX) : null, pack: pack || paqueteDe(ctx).pack, autor: autor || paqueteDe(ctx).autor })
       const listo = conMetadatos(webp, f.pack, f.autor, f.emojis)
       if (destinoCanal) {
         const canal = await resolverCanal(sock, destinoCanal)

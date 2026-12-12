@@ -1,7 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import ajustes from '../../ajustes.js'
 import { caja, firma, mal, ok, temaActivo } from '../../estilo/index.js'
-import { aOpus, aWebp, conMetadatos, firmaSticker, duracion, hayFfmpeg, ondaDeAudio, solicitanteDe, SEG_SONIDO, SEG_HD } from '../../nucleo/stickers.js'
+import { aOpus, aWebp, conMetadatos, firmaSticker, duracion, hayFfmpeg, ondaDeAudio, solicitanteDe, paqueteDe, SEG_SONIDO, SEG_HD } from '../../nucleo/stickers.js'
 import { enviarAComunidad } from '../../nucleo/comunidad.js'
 import { buscarMedio, descargar, enviarStickerSonido, lugarDe, soltarTurno, tomarTurno } from './_comun.js'
 
@@ -88,7 +88,7 @@ export default {
       const largo = detalle.segundos || pedido
       const audio = largo < pedido - 0.05 ? await hacerAudio(largo) : audioInicial
       console.log(`saudio: ${Math.round(largo)} s en ${Math.round((Date.now() - t0) / 100) / 10} s (${Math.round(animacion.length / 1024)} KB)`)
-      const f = firmaSticker({ bot: ajustes.nombre, solicitante: solicitanteDe(ctx, m), lugar: await lugarDe(sock, ctx), tipo: 'sonido', segundos: largo, pack: nombrePack })
+      const f = firmaSticker({ bot: ajustes.nombre, solicitante: solicitanteDe(ctx, m), lugar: await lugarDe(sock, ctx), tipo: 'sonido', segundos: largo, pack: nombrePack || paqueteDe(ctx).pack, autor: paqueteDe(ctx).autor })
       const webp = conMetadatos(animacion, f.pack, f.autor, f.emojis)
       const como = await enviarStickerSonido(sock, ctx.jid, webp, audio, largo, { quoted: m })
       // Se publica en la comunidad en segundo plano: no retrasa ni rompe la respuesta al usuario.

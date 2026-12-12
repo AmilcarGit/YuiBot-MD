@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import ajustes from '../../ajustes.js'
 import { caja, dice, mal, ok, temaActivo } from '../../estilo/index.js'
-import { aOpus, aPng, conMetadatos, duracion, firmaSticker, hayFfmpeg, latidoDeSticker, solicitanteDe } from '../../nucleo/stickers.js'
+import { aOpus, aPng, conMetadatos, duracion, firmaSticker, hayFfmpeg, latidoDeSticker, solicitanteDe, paqueteDe } from '../../nucleo/stickers.js'
 import { ESTILOS_MUSICA, NOMBRES_MUSICA, componerMusica, estiloDe } from '../../nucleo/musica.js'
 import { infoAnimacion, repetirAnimacion, sinMezcla } from '../../nucleo/webpAnim.js'
 import { enviarAComunidad } from '../../nucleo/comunidad.js'
@@ -80,7 +80,7 @@ export function esAudioPropio(m) {
 
 /** Arma el sticker con sonido, lo envía (y lo comparte en la comunidad) y avisa. */
 async function entregar(sock, m, ctx, { animacion, audio, segundos, op, nota }) {
-  const f = firmaSticker({ bot: ajustes.nombre, solicitante: solicitanteDe(ctx, m), lugar: await lugarDe(sock, ctx), tipo: 'sonido', segundos, pack: op.nombrePack })
+  const f = firmaSticker({ bot: ajustes.nombre, solicitante: solicitanteDe(ctx, m), lugar: await lugarDe(sock, ctx), tipo: 'sonido', segundos, pack: op.nombrePack || paqueteDe(ctx).pack, autor: paqueteDe(ctx).autor })
   const webp = conMetadatos(animacion, f.pack, f.autor, f.emojis)
   const como = await enviarStickerSonido(sock, ctx.jid, webp, audio, segundos, { quoted: m })
   enviarAComunidad(sock, ctx.jid, webp, audio, segundos)

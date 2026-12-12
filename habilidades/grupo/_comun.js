@@ -19,3 +19,9 @@ export function botEsAdmin(sock, meta) {
   const yo = [sock.user?.id, sock.user?.lid].filter(Boolean).map(soloNumero)
   return meta.participants.some(p => p.admin && [p.id, p.lid, p.phoneNumber].some(x => x && yo.includes(soloNumero(x))))
 }
+
+/** Número con el que se guardan las advertencias de una persona del grupo. */
+export const claveDe = p => soloNumero(p.phoneNumber || p.id)
+
+/** ¿Es el dueño del bot o admin? A ellos no se les advierte. */
+export const intocable = (p, dueños) => !!p.admin || [p.id, p.lid, p.phoneNumber].some(x => x && dueños.includes(soloNumero(x)))

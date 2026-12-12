@@ -1,5 +1,6 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import { cnvYoutube, ytvideoYui, esEnlaceYoutube, ytmp4, ytmp4Local, limpiarLocal, soltar, tomar } from '../../nucleo/descargas.js'
+import { iniciarProgreso } from '../../nucleo/progreso.js'
 import fs from 'fs'
 import { motivo } from '../../nucleo/descargas.js'
 import { dice, mal } from '../../estilo/index.js'
@@ -14,8 +15,9 @@ export default {
     const enlace = ctx.args[0]
     if (!esEnlaceYoutube(enlace)) return ctx.responder(mal(dice('descargaUso', { uso: `${ctx.prefijo}ytmp4 enlace de YouTube` })))
     if (!tomar(ctx.numero)) return ctx.responder(mal(dice('descargaOcupada')))
+    let espera
     try {
-      await ctx.responder(dice('descargaEspera'))
+      espera = await iniciarProgreso(ctx, dice('descargaEspera'))
       // 1) yt-dlp en esta máquina (si está instalado); 2) las APIs.
       let local = null
       try { local = await ytmp4Local(enlace) } catch (error) { console.error(`ytmp4 local: ${error.message}`) }
@@ -57,6 +59,6 @@ export default {
       console.error(`ytmp4: ${error.message}`)
       // Si el video no sale, se ofrece el audio, que casi siempre funciona.
       await conBotones(ctx, mal(`${dice('descargaFallo')}\n\n🔎 ${motivo(error)}`), [{ texto: '🎵 Mejor el audio', cmd: `ytmp3 ${enlace}` }])
-    } finally { soltar(ctx.numero) }
+    } finally { await espera?.fin(); soltar(ctx.numero) }
   }
 }

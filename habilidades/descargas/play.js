@@ -1,5 +1,6 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import { buscarYoutube, esEnlaceYoutube, soltar, tomar } from '../../nucleo/descargas.js'
+import { iniciarProgreso } from '../../nucleo/progreso.js'
 import { motivo } from '../../nucleo/descargas.js'
 import { caja, dice, mal } from '../../estilo/index.js'
 import { conBotones } from '../../nucleo/botones.js'
@@ -14,8 +15,9 @@ export default {
     const consulta = ctx.args.join(' ').trim()
     if (!consulta) return ctx.responder(mal(dice('descargaUso', { uso: `${ctx.prefijo}play nombre de la canción` })))
     if (!tomar(ctx.numero)) return ctx.responder(mal(dice('descargaOcupada')))
+    let espera
     try {
-      await ctx.responder(dice('descargaEspera'))
+      espera = await iniciarProgreso(ctx, dice('descargaEspera'))
       let video
       if (esEnlaceYoutube(consulta)) video = { url: consulta, titulo: consulta }
       else {
@@ -29,6 +31,6 @@ export default {
     } catch (error) {
       console.error(`play: ${error.message}`)
       await ctx.responder(mal(`${dice('descargaFallo')}\n\n🔎 ${motivo(error)}`))
-    } finally { soltar(ctx.numero) }
+    } finally { await espera?.fin(); soltar(ctx.numero) }
   }
 }

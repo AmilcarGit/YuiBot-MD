@@ -2,7 +2,7 @@
 // Sticker de texto: una palabra o frase grande y con estilo, dibujada aquí (sin servicios externos).
 import ajustes from '../../ajustes.js'
 import { caja, mal } from '../../estilo/index.js'
-import { COLORES_TEXTO, ESTILOS_TEXTO, conMetadatos, firmaSticker, hayFfmpeg, limpiarTextoSticker, solicitanteDe, textoASticker } from '../../nucleo/stickers.js'
+import { COLORES_TEXTO, ESTILOS_TEXTO, conMetadatos, firmaSticker, hayFfmpeg, limpiarTextoSticker, solicitanteDe, paqueteDe, textoASticker } from '../../nucleo/stickers.js'
 
 export const MAX_TEXTO = 60
 const sinTildes = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -53,7 +53,7 @@ export default {
     const color = COLORES_TEXTO[op.color] || COLORES_TEXTO[AZAR(Object.keys(COLORES_TEXTO).filter(c => c !== 'negro'))]
     try {
       const webp = await textoASticker(texto, { estilo, color })
-      const f = firmaSticker({ bot: ajustes.nombre, solicitante: solicitanteDe(ctx, m), tipo: 'sticker' })
+      const f = firmaSticker({ bot: ajustes.nombre, solicitante: solicitanteDe(ctx, m), tipo: 'sticker', ...paqueteDe(ctx) })
       await ctx.enviar({ sticker: conMetadatos(webp, f.pack, f.autor, f.emojis) }, { quoted: m })
     } catch (error) {
       console.error(`stexto: ${error.message}`, String(error.stderr || '').slice(0, 800))
