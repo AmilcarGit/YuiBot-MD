@@ -13,10 +13,10 @@ export const tienda = [
 ]
 
 export const rarezas = [
-  { nombre: 'Común', peso: 70, personajes: ['Aprendiz', 'Mensajera', 'Guardia'] },
-  { nombre: 'Rara', peso: 22, personajes: ['Hechicera', 'Arquero', 'Alquimista'] },
-  { nombre: 'Épica', peso: 7, personajes: ['Caballera de Luz', 'Invocador'] },
-  { nombre: 'Legendaria', peso: 1, personajes: ['Yui, Guardiana del Alma'] }
+  { nombre: 'Común', peso: 70, personajes: ['Aprendiz', 'Mensajera', 'Guardia', 'Panadera', 'Viajero', 'Granjera', 'Cartero'] },
+  { nombre: 'Rara', peso: 22, personajes: ['Hechicera', 'Arquero', 'Alquimista', 'Herrera', 'Bardo', 'Cazadora de Sombras'] },
+  { nombre: 'Épica', peso: 7, personajes: ['Caballera de Luz', 'Invocador', 'Domadora de Dragones', 'Espadachín Carmesí'] },
+  { nombre: 'Legendaria', peso: 1, personajes: ['Yui, Guardiana del Alma', 'Reina de las Estrellas'] }
 ]
 
 export const logros = {
