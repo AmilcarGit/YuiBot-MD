@@ -235,6 +235,12 @@ const ejecutar = (cmd, args, opciones = {}) => new Promise((resolve, reject) => 
   execFile(cmd, args, { timeout: 180000, maxBuffer: 1 << 20, ...opciones }, (error, stdout, stderr) => error ? reject(Object.assign(error, { stderr })) : resolve(stdout))
 })
 
+/** Cookies de YouTube para yt-dlp (YouTube bloquea las IP de servidores: «Sign in to confirm you're not a bot»). Ruta en YT_COOKIES o archivo cookies.txt en la carpeta de datos. */
+export function argsCookies(env = process.env, existe = fs.existsSync) {
+  const ruta = [env.YT_COOKIES?.trim(), path.resolve(env.DATA_DIR?.trim() || 'data', 'cookies.txt')].find(r => r && existe(r))
+  return ruta ? ['--cookies', ruta] : []
+}
+
 let ytdlpDisponible
 /** true si yt-dlp está instalado (se comprueba una vez). */
 export async function hayYtdlp() {
@@ -251,7 +257,7 @@ export async function ytmp4Local(enlace, { maxMb = 60 } = {}) {
   const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'yui-'))
   try {
     const salida = await ejecutar('yt-dlp', [
-      '--no-playlist', '--no-warnings', '--max-filesize', `${maxMb}M`,
+      ...argsCookies(), '--no-playlist', '--no-warnings', '--max-filesize', `${maxMb}M`,
       '-f', '18/best[height<=480][ext=mp4]/best[height<=480]/worst[ext=mp4]',
       '--merge-output-format', 'mp4',
       '-o', path.join(carpeta, '%(id)s.%(ext)s'),
@@ -271,7 +277,7 @@ export async function ytmp4Local(enlace, { maxMb = 60 } = {}) {
 export async function ytaudioLocal(enlace, { maxBytes = 16 * 1024 * 1024 } = {}) {
   if (!(await hayYtdlp())) return null
   const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'yui-a-'))
-  const base = ['--no-playlist', '--no-warnings', '--max-filesize', `${Math.ceil(maxBytes / 1048576) + 8}M`, '-x', '--audio-format', 'mp3', '--audio-quality', '5',
+  const base = [...argsCookies(), '--no-playlist', '--no-warnings', '--max-filesize', `${Math.ceil(maxBytes / 1048576) + 8}M`, '-x', '--audio-format', 'mp3', '--audio-quality', '5',
     '-o', path.join(carpeta, '%(id)s.%(ext)s'), '--print', '%(title)s', '--print', 'after_move:filepath', '--no-simulate']
   try {
     let salida
