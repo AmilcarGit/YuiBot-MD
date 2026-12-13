@@ -5,6 +5,7 @@ import { motivo } from '../../nucleo/descargas.js'
 import { caja, dice, mal } from '../../estilo/index.js'
 import { conBotones } from '../../nucleo/botones.js'
 import { entregarAudio } from './_enviar.js'
+import { elegirMejor } from '../../nucleo/eleccion.js'
 
 export default {
   nombre: 'play',
@@ -19,14 +20,19 @@ export default {
     try {
       espera = await iniciarProgreso(ctx, dice('descargaEspera'))
       let video
+      let otros = []
       if (esEnlaceYoutube(consulta)) video = { url: consulta, titulo: consulta }
       else {
-        const [primero] = await buscarYoutube(consulta, 1)
-        if (!primero) return ctx.responder(mal(dice('descargaNada')))
-        video = primero
+        const lista = await buscarYoutube(consulta, 8)
+        if (!lista.length) return ctx.responder(mal(dice('descargaNada')))
+        ;({ mejor: video, otros } = elegirMejor(consulta, lista))
       }
-      await conBotones(ctx, caja('Play', [`🎵 ${video.titulo}`, video.duracion && `⏱ ${video.duracion}`, video.canal && `👤 ${video.canal}`]),
-        [{ texto: '🎬 Ver en video', cmd: `ytmp4 ${video.url}` }])
+      const botones = [{ texto: '🎬 Ver en video', cmd: `ytmp4 ${video.url}` }]
+      if (otros.length) botones.push({
+        texto: '🔁 ¿No es esa?',
+        secciones: [{ titulo: 'Otras versiones', filas: otros.slice(0, 7).map(x => ({ titulo: x.titulo, descripcion: [x.canal, x.duracion].filter(Boolean).join(' · ') || 'YouTube', cmd: `play ${x.url}` })) }]
+      })
+      await conBotones(ctx, caja('Play', [`🎵 ${video.titulo}`, video.duracion && `⏱ ${video.duracion}`, video.canal && `👤 ${video.canal}`, otros.length && !ctx.botonesActivos && `¿No es esa? Prueba: ${ctx.prefijo}play ${otros[0].url}`]), botones)
       await entregarAudio(ctx, video.url, video.titulo)
     } catch (error) {
       console.error(`play: ${error.message}`)
