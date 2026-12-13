@@ -90,7 +90,7 @@ test('intercambio: vence, se rechaza y no se cierra si alguien ya no tiene el pe
 
 test('.gacha cobra, .gacha 10 cobra 1800 y sin monedas avisa; .harem y .vender responden', async () => {
   const dichos = []
-  const mk = (u, args = []) => ({ usuario: u, args, prefijo: '.', numero: '1', botonesActivos: false, responder: async t => dichos.push(t), enviar: async c => dichos.push(c.text || c), botones: async t => dichos.push(t) })
+  const mk = (u, args = []) => ({ usuario: u, args, prefijo: '.', numero: '1', botonesActivos: false, responder: async t => dichos.push(t), enviar: async c => dichos.push(c.text || c.caption || c), botones: async t => dichos.push(t) })
   const u = jugador({ monedas: 2000 })
   await gacha.ejecutar(null, {}, mk(u))
   assert.equal(u.monedas, 1800); assert.equal(Object.values(u.coleccion).reduce((a, b) => a + b, 0), 1)
