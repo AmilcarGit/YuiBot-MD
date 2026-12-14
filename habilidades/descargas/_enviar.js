@@ -7,11 +7,24 @@ const mimeDe = url => {
   return 'audio/mpeg'
 }
 
+/** Baja el archivo aquí (con cabeceras de navegador) para no depender de que WhatsApp lo pida desde otra IP. */
+export async function bajarArchivo(url, maxBytes = ajustes.maxAudioBytes || 16 * 1024 * 1024) {
+  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36', Accept: '*/*', Referer: 'https://www.youtube.com/' }, redirect: 'follow', signal: AbortSignal.timeout(45000) })
+  if (!r.ok) throw new Error(`descarga ${r.status}`)
+  if (Number(r.headers.get('content-length') || 0) > maxBytes) throw new Error('el audio pesa demasiado')
+  const buffer = Buffer.from(await r.arrayBuffer())
+  if (!buffer.length || buffer.length > maxBytes) throw new Error('audio vacío o demasiado pesado')
+  return buffer
+}
+
 export async function enviarAudio(ctx, url, titulo) {
+  let buffer = null
+  try { buffer = await bajarArchivo(url) } catch (error) { console.error(`bajar audio: ${error.message}`) }
+  const origen = buffer || { url }
   try {
-    await ctx.enviar({ audio: { url }, mimetype: mimeDe(url) }, { quoted: ctx.m })
+    await ctx.enviar({ audio: origen, mimetype: mimeDe(url) }, { quoted: ctx.m })
   } catch {
-    await ctx.enviar({ document: { url }, mimetype: 'audio/mpeg', fileName: `${String(titulo).slice(0, 60)}.mp3` }, { quoted: ctx.m })
+    await ctx.enviar({ document: origen, mimetype: 'audio/mpeg', fileName: `${String(titulo).slice(0, 60)}.mp3` }, { quoted: ctx.m })
   }
 }
 
