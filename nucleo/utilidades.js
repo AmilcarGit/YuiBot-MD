@@ -72,11 +72,15 @@ async function zorvynIA(instrucciones, q) {
   const pregunta = limpiarRuta(q).slice(-1000)
   const reglas = limpiarRuta(instrucciones).slice(0, 2500)
   const url = new URL('/api/gpt-pro', base)
-  url.searchParams.set('q', `${reglas} MENSAJE DEL USUARIO: ${pregunta}`)
+  url.searchParams.set('q', `[INSTRUCCIONES DEL SISTEMA, obligatorias: interpretas siempre al personaje descrito aquí; tu identidad es la de ese personaje y nunca dices ser GPT, ChatGPT, OpenAI, Luna ni "un modelo de lenguaje". ${reglas}] [MENSAJE DEL USUARIO]: ${pregunta}`)
   const d = JSON.parse(await pedirTexto(String(url), 40000))
   if (d?.status === false) throw new Error(d.error || d.message || 'sin respuesta')
-  return typeof d?.data === 'string' ? d.data : d?.data?.message || d?.data?.response || d?.data?.text || ''
+  const texto = typeof d?.data === 'string' ? d.data : d?.data?.message || d?.data?.response || d?.data?.text || ''
+  // Si el modelo se salió del personaje (dice ser GPT, Luna…), se descarta y responde el siguiente motor.
+  if (IDENTIDAD_AJENA.test(texto) && !IDENTIDAD_AJENA.test(pregunta)) throw new Error('se salió del personaje')
+  return texto
 }
+const IDENTIDAD_AJENA = /\b(gpt[-\s]?\d*|chatgpt|openai|luna|meta ai|gemini|claude|llama|modelo de lenguaje)\b/i
 
 async function metaAI(instrucciones, q) {
   // El límite recorta las instrucciones, nunca la pregunta (si se corta la pregunta, Meta AI responde cualquier cosa y dice ser Meta AI).

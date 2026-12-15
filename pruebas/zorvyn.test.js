@@ -43,6 +43,17 @@ test('la IA usa Zorvyn gpt-pro primero', async () => {
   try {
     const { preguntarIA } = await import('../nucleo/utilidades.js')
     assert.equal(await preguntarIA('Hola mi'), 'Hola! ¿En qué puedo ayudarte hoy?')
-    assert.equal(pedidos.length, 1); assert.match(pedidos[0], /\/api\/gpt-pro\?q=/); assert.match(decodeURIComponent(pedidos[0].replace(/\+/g, " ")), /MENSAJE DEL USUARIO: Hola mi$/)
+    assert.equal(pedidos.length, 1); assert.match(pedidos[0], /\/api\/gpt-pro\?q=/); assert.match(decodeURIComponent(pedidos[0].replace(/\+/g, " ")), /MENSAJE DEL USUARIO\]: Hola mi$/)
+  } finally { globalThis.fetch = real; ajustes.descargas.zorvyn.url = url0 }
+})
+
+test('si Zorvyn dice ser GPT se descarta y responde el siguiente motor', async () => {
+  const real = globalThis.fetch; const url0 = ajustes.descargas.zorvyn.url; ajustes.descargas.zorvyn.url = 'https://z.example'
+  globalThis.fetch = async u => String(u).includes('zorvyn') || String(u).includes('z.example')
+    ? { ok: true, status: 200, text: async () => JSON.stringify({ status: true, data: { message: 'Soy GPT-6 Luna, ¿en qué te ayudo?' } }) }
+    : { ok: true, status: 200, text: async () => 'Hola, soy Yui 🎀', json: async () => ({}) }
+  try {
+    const { preguntarIA } = await import('../nucleo/utilidades.js')
+    assert.match(await preguntarIA('hola'), /soy Yui/)
   } finally { globalThis.fetch = real; ajustes.descargas.zorvyn.url = url0 }
 })
