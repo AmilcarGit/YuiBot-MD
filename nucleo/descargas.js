@@ -88,6 +88,26 @@ export async function ytvideoYui(enlace, { calidad = '360', maxBytes = 60 * 1024
   return buffer
 }
 
+/** Zorvyn API: devuelve un enlace firmado al archivo; se baja aquí. tipo: 'audio' | 'video'. Devuelve { buffer, titulo }. */
+export async function zorvynYoutube(enlace, tipo = 'audio', { calidad = '720p', maxBytes = 16 * 1024 * 1024 } = {}) {
+  const base = ajustes.descargas.zorvyn?.url
+  if (!base) throw new Error('zorvyn sin configurar')
+  const url = new URL('/api/youtube', base)
+  url.searchParams.set('url', enlace); url.searchParams.set('type', tipo)
+  if (tipo === 'video') url.searchParams.set('quality', calidad)
+  const r = await fetch(url, { signal: plazo(40000) })
+  if (!r.ok) throw new Error(`Zorvyn ${r.status}`)
+  const json = await r.json()
+  const d = json?.data
+  if (!json?.status || !/^https?:\/\//.test(d?.url || '')) throw new Error('Zorvyn sin enlace')
+  const f = await fetch(d.url, { redirect: 'follow', signal: plazo(90000) })
+  if (!f.ok) throw new Error(`Zorvyn descarga ${f.status}`)
+  if (Number(f.headers.get('content-length') || 0) > maxBytes) throw new Error('el archivo pesa demasiado')
+  const buffer = Buffer.from(await f.arrayBuffer())
+  if (!buffer.length || buffer.length > maxBytes) throw new Error('archivo vacío o demasiado pesado')
+  return { buffer, titulo: String(d.filename || '').replace(/\.[a-z0-9]{2,4}$/i, '').slice(0, 100) }
+}
+
 /** Búsqueda con YOSOYO (sin cuota diaria). Mismo formato de salida que buscarYoutube. */
 async function buscarYosoyo(consulta, limite) {
   const { yosoyo } = ajustes.descargas

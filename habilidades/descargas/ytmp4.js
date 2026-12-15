@@ -1,5 +1,5 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
-import { cnvYoutube, ytvideoYui, esEnlaceYoutube, ytmp4, ytmp4Local, limpiarLocal, soltar, tomar } from '../../nucleo/descargas.js'
+import { cnvYoutube, ytvideoYui, zorvynYoutube, esEnlaceYoutube, ytmp4, ytmp4Local, limpiarLocal, soltar, tomar } from '../../nucleo/descargas.js'
 import { iniciarProgreso } from '../../nucleo/progreso.js'
 import fs from 'fs'
 import { motivo } from '../../nucleo/descargas.js'
@@ -29,6 +29,15 @@ export default {
           catch { await ctx.enviar({ document: archivo, mimetype: 'video/mp4', fileName: `${(local.titulo || 'video').slice(0, 60)}.mp4` }, { quoted: m }) }
         } finally { limpiarLocal(local) }
         return
+      }
+      if (!ctx.web) {
+        try {
+          const z = await zorvynYoutube(enlace, 'video', { calidad: '720p', maxBytes: 60 * 1024 * 1024 })
+          const pie = z.titulo ? `🎬 ${z.titulo}` : '🎬'
+          try { await ctx.enviar({ video: z.buffer, mimetype: 'video/mp4', caption: pie }, { quoted: m }) }
+          catch { await ctx.enviar({ document: z.buffer, mimetype: 'video/mp4', fileName: `${(z.titulo || 'video').slice(0, 60)}.mp4` }, { quoted: m }) }
+          return
+        } catch (error) { console.error(`zorvyn video: ${error.message}`) }
       }
       let v
       try { v = await ytmp4(enlace) } catch (errorApis) {
