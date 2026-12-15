@@ -108,6 +108,20 @@ export async function zorvynYoutube(enlace, tipo = 'audio', { calidad = '720p', 
   return { buffer, titulo: String(d.filename || '').replace(/\.[a-z0-9]{2,4}$/i, '').slice(0, 100) }
 }
 
+export const esEnlaceCapcut = t => /^https?:\/\/(www\.)?capcut\.com\//i.test(String(t || '').trim())
+
+/** Plantilla de CapCut con Zorvyn (/api/capcut): { url, titulo, autor, calidad, duracion, miniatura }. */
+export async function capcutZorvyn(enlace) {
+  const base = ajustes.descargas.zorvyn?.url
+  if (!base) throw new Error('zorvyn sin configurar')
+  const url = new URL('/api/capcut', base); url.searchParams.set('url', enlace)
+  const r = await fetch(url, { signal: plazo(40000) })
+  const json = await r.json().catch(() => null)
+  const d = json?.data
+  if (!r.ok || !json?.status || !/^https?:\/\//.test(d?.url || '')) throw new Error(`CapCut: ${json?.message || json?.error || `Zorvyn ${r.status}`}`)
+  return { url: d.url, titulo: String(d.title || '').slice(0, 200), autor: String(d.author || '').slice(0, 60), calidad: String(d.quality || ''), segundos: d.durationMs ? Math.round(d.durationMs / 1000) : 0, miniatura: d.thumbnail || '' }
+}
+
 /** Búsqueda con Zorvyn (/api/yts). Mismo formato de salida que buscarYoutube. */
 async function buscarZorvyn(consulta, limite) {
   const base = ajustes.descargas.zorvyn?.url
