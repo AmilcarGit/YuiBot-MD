@@ -108,6 +108,20 @@ export async function zorvynYoutube(enlace, tipo = 'audio', { calidad = '720p', 
   return { buffer, titulo: String(d.filename || '').replace(/\.[a-z0-9]{2,4}$/i, '').slice(0, 100) }
 }
 
+/** Búsqueda con Zorvyn (/api/yts). Mismo formato de salida que buscarYoutube. */
+async function buscarZorvyn(consulta, limite) {
+  const base = ajustes.descargas.zorvyn?.url
+  if (!base) throw new Error('zorvyn sin configurar')
+  const url = new URL('/api/yts', base); url.searchParams.set('q', consulta)
+  const r = await fetch(url, { signal: plazo(20000) })
+  if (!r.ok) throw new Error(`Zorvyn ${r.status}`)
+  const json = await r.json()
+  return (Array.isArray(json?.data) ? json.data : [])
+    .filter(v => v.type === 'video' && /^https?:\/\//.test(v.url || '') && v.seconds)
+    .slice(0, limite)
+    .map(v => ({ url: v.url, titulo: v.title, duracion: v.timestamp || v.duration?.timestamp, canal: v.author?.name?.replace(/\s+/g, ' ').trim(), vistas: v.views, miniatura: v.thumbnail || v.image }))
+}
+
 /** Búsqueda con YOSOYO (sin cuota diaria). Mismo formato de salida que buscarYoutube. */
 async function buscarYosoyo(consulta, limite) {
   const { yosoyo } = ajustes.descargas
@@ -131,7 +145,7 @@ async function buscarNexora(consulta, limite) {
 /** Busca videos en YouTube: primero YuiApi (oficial) y, si falla o no trae nada, YOSOYO y Nexora. */
 export async function buscarYoutube(consulta, limite = 6) {
   let ultimo
-  for (const buscar of [buscarYuiapi, buscarYosoyo, buscarNexora]) {
+  for (const buscar of [buscarYuiapi, buscarZorvyn, buscarYosoyo, buscarNexora]) {
     try {
       const lista = await buscar(consulta, limite)
       if (lista.length) return lista

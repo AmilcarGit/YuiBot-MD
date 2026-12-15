@@ -2,6 +2,8 @@
 // API de Delirius (gratis, sin clave): texto a voz, capturas web, GIFs de reacción, descargas de redes y música.
 // Todas las respuestas pasan por `delirius()`, que valida el estado y da un error claro en español.
 
+import ajustes from '../ajustes.js'
+
 const BASE = () => (process.env.DELIRIUS_URL || 'https://api.delirius.online').replace(/\/$/, '')
 
 export async function delirius(ruta, params = {}, { ms = 25000 } = {}) {
@@ -176,6 +178,17 @@ export async function tiktokTikwm(enlace) {
   return { titulo: String(info.title || ''), autor: String(info.author?.nickname || info.author?.unique_id || ''), medios }
 }
 
+/** TikTok con Zorvyn (/api/tiktok): se leen los enlaces de la respuesta sea cual sea su forma. */
+export async function tiktokZorvyn(enlace, base = ajustes.descargas?.zorvyn?.url) {
+  if (!base) throw new Error('zorvyn sin configurar')
+  const url = new URL('/api/tiktok', base); url.searchParams.set('url', enlace)
+  const r = await fetch(url, { signal: AbortSignal.timeout(30000) })
+  const d = await r.json().catch(() => null)
+  if (!r.ok || !d || d.status === false) throw new Error(`Zorvyn ${r.status}`)
+  const info = d.data ?? d
+  return { titulo: String(info?.title || info?.caption || info?.desc || ''), autor: String(info?.author?.nickname || info?.author?.name || info?.author || info?.username || ''), medios: extraerMedios(info) }
+}
+
 /** Baja los archivos de una publicación: prueba cada ruta de Delirius hasta que una devuelva algo (TikTok además tiene respaldo en TikWM). */
 export async function descargarRed(red, enlace) {
   const cfg = REDES[red]
@@ -187,6 +200,10 @@ export async function descargarRed(red, enlace) {
       if (r.medios.length) return { ...r, titulo: r.titulo.slice(0, 200), autor: r.autor.slice(0, 60) }
       ultimo = 'esa publicación no trae videos ni fotos'
     } catch (error) { ultimo = error.message; console.error(`tiktok (TikWM): ${error.message}`) }
+    try {
+      const r = await tiktokZorvyn(enlace)
+      if (r.medios.length) return { ...r, titulo: r.titulo.slice(0, 200), autor: typeof r.autor === 'string' ? r.autor.slice(0, 60) : '' }
+    } catch (error) { console.error(`tiktok (Zorvyn): ${error.message}`) }
   }
   for (const ruta of cfg.rutas) {
     try {

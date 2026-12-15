@@ -1,6 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import ajustes from '../ajustes.js'
 import { zorvynYoutube } from '../nucleo/descargas.js'
 
 test('zorvyn pide la API, baja el archivo firmado y devuelve buffer y título', async () => {
@@ -17,4 +18,20 @@ test('zorvyn pide la API, baja el archivo firmado y devuelve buffer y título', 
     globalThis.fetch = async () => new Response(JSON.stringify({ status: false }))
     await assert.rejects(zorvynYoutube('https://youtu.be/abc'), /sin enlace/)
   } finally { globalThis.fetch = real }
+})
+
+test('zorvyn yts y tiktok se leen con su formato', async () => {
+  const real = globalThis.fetch; const urlOriginal = ajustes.descargas.zorvyn.url; ajustes.descargas.zorvyn.url = 'https://z.example'
+  const video = { type: 'video', url: 'https://youtube.com/watch?v=a', title: 'San Lucas', seconds: 229, timestamp: '3:49', views: 5, author: { name: 'Canal\n  X' }, thumbnail: 'https://i.ytimg.com/a.jpg' }
+  globalThis.fetch = async u => String(u).includes('/api/yts')
+    ? new Response(JSON.stringify({ status: true, data: [video, { ...video, type: 'channel' }] }))
+    : new Response(JSON.stringify({ status: true, data: { title: 'hola', author: { nickname: 'yo' }, video: 'https://cdn.example/v.mp4' } }))
+  try {
+    const { buscarYoutube } = await import('../nucleo/descargas.js')
+    const { tiktokZorvyn } = await import('../nucleo/delirius.js')
+    const lista = await buscarYoutube('San Lucas', 5)
+    assert.equal(lista.length, 1); assert.equal(lista[0].duracion, '3:49'); assert.equal(lista[0].canal, 'Canal X')
+    const t = await tiktokZorvyn('https://www.tiktok.com/@a/video/1', 'https://z.example')
+    assert.equal(t.titulo, 'hola'); assert.equal(t.autor, 'yo'); assert.ok(t.medios.some(m => m.url === 'https://cdn.example/v.mp4'))
+  } finally { globalThis.fetch = real; ajustes.descargas.zorvyn.url = urlOriginal }
 })

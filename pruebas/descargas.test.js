@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import ajustes from '../ajustes.js'
 import { buscarYoutube, conPresupuesto, ytaudioYui, ytmp3, ytmp4, esEnlaceYoutube, tomar, soltar } from '../nucleo/descargas.js'
 
 const responder = (cuerpo, ok = true) => async url => { responder.urls.push(String(url)); return { ok, status: ok ? 200 : 500, json: async () => cuerpo } }
@@ -9,6 +10,8 @@ const con = async (cuerpo, fn, ok) => {
   globalThis.fetch = responder(cuerpo, ok)
   try { return await fn() } finally { globalThis.fetch = original }
 }
+
+ajustes.descargas.zorvyn.url = '' // estos tests cuentan las peticiones de cada proveedor; Zorvyn tiene el suyo en zorvyn.test.js
 
 test('busca en YouTube con la apikey y devuelve datos limpios', async () => {
   const r = await con({ status: true, data: [{ type: 'video', url: 'https://youtu.be/a', title: 'T', duration: '3:45', author: { name: 'A' }, views: 5, thumbnail: 'm' }, { type: 'video', url: 'https://youtu.be/b', title: 'En vivo', isLive: true }, { type: 'channel' }] }, () => buscarYoutube('Patadas de Ahogado'))
