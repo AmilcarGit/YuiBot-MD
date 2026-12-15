@@ -1,5 +1,6 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 // IA de charla, noticias, APK y MediaFire. Todo gratis y sin clave; cada función explica el error en español.
+import ajustes from '../ajustes.js'
 import { delirius } from './delirius.js'
 
 const UA = 'YuiBot-MD/1.0 (https://github.com/AmilcarGit/YuiBot-MD)'
@@ -11,7 +12,7 @@ const pedirTexto = async (url, ms = 30000) => {
 
 // ── Inteligencia artificial (Pollinations; Delirius de respaldo) ────────────────────
 export const MAX_PREGUNTA = 600
-export const PERSONALIDAD = 'Eres Yui, una asistente anime amable, alegre y curiosa que vive en WhatsApp. Responde siempre en el idioma del usuario (por defecto español), de forma clara y breve (máximo 6 líneas), con algún emoji ocasional. Si no sabes algo, dilo con honestidad. No inventes datos.'
+export const PERSONALIDAD = 'Eres Yui, una asistente anime amable, alegre y curiosa que vive en WhatsApp. Responde siempre en el idioma del usuario (por defecto español), con respuestas claras, útiles y completas (máximo 10 líneas), con algún emoji ocasional. Sabes mucho de ciencia, historia, geografía, matemáticas, programación, tecnología, salud general, cocina, idiomas, deportes, música, cine, anime y videojuegos: explica con datos concretos y ejemplos, paso a paso cuando haga falta. Si no sabes algo o no estás segura, dilo con honestidad. No inventes datos.'
 
 // Pollinations falla (404) con "/", "%", "#" o saltos de línea en la ruta: se limpian antes de pedir.
 const limpiarRuta = t => String(t).replace(/[\\/%#?\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -34,6 +35,7 @@ export async function preguntarIA(pregunta, { sistema = PERSONALIDAD, historial 
   const q = (previo ? `Conversación reciente:\n${previo}\nMensaje nuevo del usuario: ` : '') + texto
   const mensajes = [{ role: 'system', content: sistema }, ...historial.map(h => ({ role: h.de === 'yui' ? 'assistant' : 'user', content: h.texto })), { role: 'user', content: texto }]
   const intentos = [
+    ['Zorvyn', () => zorvynIA(sistema, q)],
     ['Pollinations POST', () => pollinationsPost(mensajes)],
     ['Pollinations', () => pedirTexto(`https://text.pollinations.ai/${encodeURIComponent(limpiarRuta(q))}?model=openai&system=${encodeURIComponent(limpiarRuta(sistema))}`, 40000)],
     ...(previo ? [['Pollinations (sin historial)', () => pedirTexto(`https://text.pollinations.ai/${encodeURIComponent(limpiarRuta(texto))}?model=openai&system=${encodeURIComponent(limpiarRuta(sistema))}`, 40000)]] : []),
@@ -62,6 +64,19 @@ export async function preguntarIA(pregunta, { sistema = PERSONALIDAD, historial 
 
 const pausados = new Map()
 export const _reiniciarIA = () => pausados.clear()
+
+/** Zorvyn (/api/gpt-pro?q=): solo recibe texto, así que las instrucciones se recortan y la pregunta va completa al final. */
+async function zorvynIA(instrucciones, q) {
+  const base = ajustes.descargas.zorvyn?.url
+  if (!base) throw new Error('sin configurar')
+  const pregunta = limpiarRuta(q).slice(-1000)
+  const reglas = limpiarRuta(instrucciones).slice(0, 2500)
+  const url = new URL('/api/gpt-pro', base)
+  url.searchParams.set('q', `${reglas} MENSAJE DEL USUARIO: ${pregunta}`)
+  const d = JSON.parse(await pedirTexto(String(url), 40000))
+  if (d?.status === false) throw new Error(d.error || d.message || 'sin respuesta')
+  return typeof d?.data === 'string' ? d.data : d?.data?.message || d?.data?.response || d?.data?.text || ''
+}
 
 async function metaAI(instrucciones, q) {
   // El límite recorta las instrucciones, nunca la pregunta (si se corta la pregunta, Meta AI responde cualquier cosa y dice ser Meta AI).

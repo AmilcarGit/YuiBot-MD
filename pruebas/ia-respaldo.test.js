@@ -1,10 +1,12 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import ajustes from '../ajustes.js'
 import { preguntarIA } from '../nucleo/utilidades.js'
 import { charlaLibre, estado } from '../nucleo/charla.js'
 
 const original = globalThis.fetch
+ajustes.descargas.zorvyn.url = '' // Zorvyn se prueba aparte (zorvyn.test.js)
 const resp = (cuerpo, status = 200) => ({ ok: status < 400, status, text: async () => cuerpo, json: async () => JSON.parse(cuerpo) })
 
 test('si el POST falla usa el GET con la ruta limpia (sin / % # ni saltos)', async t => {

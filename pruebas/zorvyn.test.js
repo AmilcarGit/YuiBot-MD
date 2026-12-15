@@ -35,3 +35,14 @@ test('zorvyn yts y tiktok se leen con su formato', async () => {
     assert.equal(t.titulo, 'hola'); assert.equal(t.autor, 'yo'); assert.ok(t.medios.some(m => m.url === 'https://cdn.example/v.mp4'))
   } finally { globalThis.fetch = real; ajustes.descargas.zorvyn.url = urlOriginal }
 })
+
+test('la IA usa Zorvyn gpt-pro primero', async () => {
+  const real = globalThis.fetch; const url0 = ajustes.descargas.zorvyn.url; ajustes.descargas.zorvyn.url = 'https://z.example'
+  const pedidos = []
+  globalThis.fetch = async u => { pedidos.push(String(u)); return { ok: true, status: 200, text: async () => JSON.stringify({ status: true, data: { message: 'Hola! ¿En qué puedo ayudarte hoy?' } }) } }
+  try {
+    const { preguntarIA } = await import('../nucleo/utilidades.js')
+    assert.equal(await preguntarIA('Hola mi'), 'Hola! ¿En qué puedo ayudarte hoy?')
+    assert.equal(pedidos.length, 1); assert.match(pedidos[0], /\/api\/gpt-pro\?q=/); assert.match(decodeURIComponent(pedidos[0].replace(/\+/g, " ")), /MENSAJE DEL USUARIO: Hola mi$/)
+  } finally { globalThis.fetch = real; ajustes.descargas.zorvyn.url = url0 }
+})
