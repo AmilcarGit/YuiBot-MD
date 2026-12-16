@@ -4,7 +4,7 @@
 
 import ajustes from '../ajustes.js'
 
-const BASE = () => (process.env.DELIRIUS_URL || 'https://api.delirius.online').replace(/\/$/, '')
+const BASE = () => (process.env.DELIRIUS_URL || ajustes.apis.delirius.url).replace(/\/$/, '')
 
 export async function delirius(ruta, params = {}, { ms = 25000 } = {}) {
   const consulta = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''))

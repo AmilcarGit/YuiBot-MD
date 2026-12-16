@@ -1,6 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 // Advertencias de grupo: al llegar al máximo del grupo, la persona queda para expulsar.
-export const MAX_POR_DEFECTO = 3
+import ajustes from '../ajustes.js'
+export const MAX_POR_DEFECTO = ajustes.maxAdvertencias
 export const MAX_PERMITIDO = 10
 
 export const maximo = chat => Math.min(MAX_PERMITIDO, Math.max(1, Number(chat.maxAdvertencias) || MAX_POR_DEFECTO))

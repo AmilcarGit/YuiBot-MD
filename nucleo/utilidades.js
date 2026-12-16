@@ -87,7 +87,7 @@ async function metaAI(instrucciones, q) {
   const pregunta = limpiarRuta(q).slice(-1200)
   const reglas = limpiarRuta(instrucciones).slice(0, 2700 - pregunta.length)
   const consulta = `${reglas} IMPORTANTE: tú eres la persona descrita arriba, nunca digas que eres Meta AI. Mensaje del usuario: ${pregunta}`
-  const d = JSON.parse(await pedirTexto(`https://api.siputzx.my.id/api/ai/metaai?query=${encodeURIComponent(consulta)}`, 40000))
+  const d = JSON.parse(await pedirTexto(`${ajustes.apis.siputzx.url}/api/ai/metaai?query=${encodeURIComponent(consulta)}`, 40000))
   if (d?.status === false) throw new Error(d.error || 'sin respuesta')
   return typeof d?.data === 'string' ? d.data : d?.data?.response || ''
 }

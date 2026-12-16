@@ -15,10 +15,43 @@ const medioMenu = () => {
   return ['mp4', 'gif', 'jpg', 'jpeg', 'png', 'webp'].map(e => path.join('media', `menu.${e}`)).find(f => fs.existsSync(f)) || 'https://files.catbox.moe/rcfcf3.mp4'
 }
 
+// APIs de terceros en un solo lugar. Cada una se puede cambiar con API_<NOMBRE>_URL y API_<NOMBRE>_KEY (ej.: API_DELIRIUS_URL).
+// Las claves no van en el código: si una API pide clave, ponla en .env o en las variables del hosting.
+const api = (nombre, url, clave = null) => {
+  const N = nombre.toUpperCase()
+  return { url: (process.env[`API_${N}_URL`]?.trim() || url).replace(/\/$/, ''), clave: process.env[`API_${N}_KEY`]?.trim() || clave }
+}
+
 export default {
+  // ── Identidad ──
   nombre: 'YuiBot-MD',
   creador: 'AmilcarGit',
+  packname: process.env.PACKNAME?.trim() || '🌸 YuiBot-MD',
+  autor: process.env.AUTOR?.trim() || 'AmilcarGit | © 2026',
+  moneda: process.env.MONEDA?.trim() || 'YuiCoins',
+  // ── Dueños: [numero, nombre]. DUENO=num1,num2 en .env los reemplaza. ──
+  duenos: [['51910227479', 'AmilcarGit']],
   dueno: lista(process.env.DUENO, esChaty() && process.env.BOT_NUMBER ? process.env.BOT_NUMBER : '51910227479'),
+  // ── Canal oficial de WhatsApp ──
+  canal: {
+    id: process.env.CANAL_ID?.trim() || '120363410616526428@newsletter',
+    enlace: process.env.CANAL_ENLACE?.trim() || 'https://whatsapp.com/channel/0029VbCv5KCAe5Vpc1nH6u1Y'
+  },
+  // ── Moderación ──
+  maxAdvertencias: Math.min(10, Math.max(1, Number(process.env.MAX_ADVERTENCIAS) || 3)), // por defecto en cada grupo; se cambia con .maxwarn
+  // ── APIs de terceros ──
+  apis: {
+    delirius: api('delirius', 'https://api.delirius.online'),
+    siputzx: api('siputzx', 'https://api.siputzx.my.id'),
+    vreden: api('vreden', 'https://api.vreden.web.id'),
+    nekolabs: api('nekolabs', 'https://api.nekolabs.web.id'),
+    ootaizumi: api('ootaizumi', 'https://api.ootaizumi.web.id'),
+    apifaa: api('apifaa', 'https://api-faa.my.id'),
+    xyro: api('xyro', 'https://api.xyro.site'),
+    yupra: api('yupra', 'https://api.yupra.my.id'),
+    adonix: api('adonix', 'https://api-adonix.ultraplus.click'),
+    stellar: api('stellar', 'https://api.stellarwa.xyz')
+  },
   prefijos: lista(process.env.PREFIJOS, '.,!,#,/'),
   login: process.env.LOGIN === 'qr' ? 'qr' : 'codigo',
   sesionPrincipal: path.join(process.env.ALMA_DIR?.trim() || 'alma', 'principal'),

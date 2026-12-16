@@ -1,5 +1,6 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 // Herramientas de uso diario: calculadora, traductor, Wikipedia, divisas y acortador. Todo gratis y sin claves.
+import ajustes from '../ajustes.js'
 
 async function pedir(url, { json = true, ms = 12000 } = {}) {
   const r = await fetch(url, { signal: AbortSignal.timeout(ms), headers: { 'User-Agent': 'YuiBot-MD/1.0 (https://github.com/AmilcarGit/YuiBot-MD)' } })
@@ -68,7 +69,7 @@ export const IDIOMAS = {
 const NOMBRES = { espanol: 'es', español: 'es', castellano: 'es', ingles: 'en', inglés: 'en', english: 'en', portugues: 'pt', portugués: 'pt', frances: 'fr', francés: 'fr', aleman: 'de', alemán: 'de', italiano: 'it', japones: 'ja', japonés: 'ja', coreano: 'ko', chino: 'zh', ruso: 'ru', arabe: 'ar', árabe: 'ar', turco: 'tr', latin: 'la', latín: 'la' }
 export const codigoIdioma = t => { const x = String(t || '').toLowerCase(); return IDIOMAS[x] ? x : NOMBRES[x] || null }
 
-const DELIRIUS = (process.env.DELIRIUS_URL || 'https://api.delirius.online').replace(/\/$/, '')
+const DELIRIUS = (process.env.DELIRIUS_URL || ajustes.apis.delirius.url).replace(/\/$/, '')
 
 /** Traduce con la API de Delirius (gratis, sin clave) y, si falla, con Google. Devuelve { traduccion, origen }. */
 export async function traducir(texto, destino = 'es') {
