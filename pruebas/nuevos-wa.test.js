@@ -50,6 +50,8 @@ test('transcribir: prueba cada servicio y devuelve el primero con texto', async 
   assert.equal(await transcribir(Buffer.from('x'), [falla, ok]), 'hola mundo')
   await assert.rejects(transcribir(Buffer.from('x'), [falla]), /caído/)
   await assert.rejects(conGroq(Buffer.from('x'), { clave: '' }), /GROQ_API_KEY/)
+  const k = process.env.GROQ_API_KEY; delete process.env.GROQ_API_KEY
+  try { await assert.rejects(transcribir(Buffer.from('x')), /Falta configurar GROQ_API_KEY/) } finally { if (k) process.env.GROQ_API_KEY = k }
   const real = globalThis.fetch
   globalThis.fetch = async (u, o) => { assert.match(String(u), /groq\.com/); assert.match(o.headers.Authorization, /Bearer k/); return new Response(JSON.stringify({ text: ' hola   a todos ' })) }
   try { assert.equal(await conGroq(Buffer.from('x'), { clave: 'k' }), 'hola a todos') } finally { globalThis.fetch = real }

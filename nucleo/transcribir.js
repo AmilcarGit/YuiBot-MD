@@ -1,5 +1,6 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
-// Voz a texto. 1) Groq Whisper (clave gratuita GROQ_API_KEY); 2) Pollinations (sin clave, menos estable).
+// Voz a texto con Groq Whisper (clave gratuita en console.groq.com → variable GROQ_API_KEY).
+// Pollinations quedó solo como opción manual: con notas de voz normales responde 413 (archivo demasiado grande).
 import { aMp3 } from './stickers.js'
 
 const limpio = t => String(t || '').replace(/\s+/g, ' ').trim()
@@ -29,7 +30,8 @@ export async function conPollinations(buffer, { convertir = aMp3 } = {}) {
 }
 
 /** Texto de una nota de voz; prueba cada servicio y devuelve el primero que dé algo. */
-export async function transcribir(buffer, proveedores = [conGroq, conPollinations]) {
+export async function transcribir(buffer, proveedores = [conGroq]) {
+  if (proveedores.includes(conGroq) && !process.env.GROQ_API_KEY?.trim()) throw new Error('Falta configurar GROQ_API_KEY (clave gratis en console.groq.com)')
   const errores = []
   for (const usar of proveedores) {
     try { const t = await usar(buffer); if (t) return t; errores.push(`${usar.name}: sin texto`) } catch (error) { errores.push(`${usar.name}: ${error.message}`) }
