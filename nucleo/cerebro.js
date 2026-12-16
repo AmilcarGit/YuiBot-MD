@@ -1,4 +1,6 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
+import { decidirAcceso } from './restricciones.js'
+import { protegerEnvio } from './limite.js'
 import fs from 'fs'
 import path from 'path'
 import ajustes from '../ajustes.js'
@@ -87,6 +89,7 @@ const atendidosPor = new WeakMap()
 
 async function atender(sock, m) {
   if (!m.message) return
+  protegerEnvio(sock, nombreDe(sock))
   if (m.key?.id) {
     const clave = `${m.key.remoteJid}:${m.key.id}`
     const vistos = atendidosPor.get(sock) || atendidosPor.set(sock, new Set()).get(sock)
@@ -181,6 +184,12 @@ async function atender(sock, m) {
       return sock.sendMessage(jid, { text: contenido + textoAlterno(lista, ctx.prefijo) }, { quoted: m })
     })
   }
+
+  // Baneos y silencios (el dueño siempre pasa).
+  const acceso = decidirAcceso({ esDueno, esAdmin, grupo, usuario: u, chat: c, numero, esComando: prefijosDe(sock).some(p => String(texto || '').trimStart().startsWith(p)) })
+  if (acceso.accion === 'borrar') { await sock.sendMessage(jid, { delete: m.key }).catch(() => {}); return }
+  if (acceso.accion === 'ignorar') return
+  if (acceso.accion === 'avisar') return ctx.responder(mal(`Estás baneado/a y no puedes usar el bot.\n📝 Motivo: ${acceso.motivo}`))
 
   if (esperaPropia) {
     quitarEspera(m)
