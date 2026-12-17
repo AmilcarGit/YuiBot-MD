@@ -241,6 +241,7 @@ async function ejecutarHabilidad(ctx, habilidad, args) {
   if (habilidad.soloGrupo && !grupo) return ctx.responder(mal(dice('soloGrupo'))).then(() => false)
   if (habilidad.soloPrivado && grupo) return ctx.responder(mal(dice('soloPrivado'))).then(() => false)
   if (habilidad.soloAdmin && !esAdmin && !esDueno) return ctx.responder(mal(dice('soloAdmin'))).then(() => false)
+  if (habilidad.nsfw && !c.nsfw) return ctx.responder(mal(grupo ? `El contenido +18 está desactivado en este grupo. Un admin puede activarlo con ${prefijo}nsfw on` : 'El contenido +18 solo se usa en grupos donde un admin lo activó con .nsfw on')).then(() => false)
   if (habilidad.registro && !u.registrado) return ctx.responder(mal(dice('registro', { prefijo }))).then(() => false)
 
   try {

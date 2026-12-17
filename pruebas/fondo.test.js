@@ -22,3 +22,17 @@ test('anti-privado ignora privados salvo al dueño y no toca grupos', () => {
   assert.equal(decidirAcceso({ ...base, esDueno: false, grupo: true, antiprivado: true }).accion, 'seguir')
   assert.equal(decidirAcceso({ ...base, esDueno: false, grupo: false }).accion, 'seguir')
 })
+
+test('evogb: pide con la clave, devuelve el archivo y rechaza tags de menores', async () => {
+  const { evogb, tagPermitido } = await import('../nucleo/evogb.js')
+  const real = globalThis.fetch; let pedido
+  globalThis.fetch = async (u, o) => { pedido = { u: String(u), clave: o.headers['x-api-key'] }; return new Response(Buffer.from('img'), { headers: { 'content-type': 'image/webp' } }) }
+  try {
+    const r = await evogb('/anime/waifu')
+    assert.equal(r.buffer.toString(), 'img'); assert.equal(r.tipo, 'image/webp')
+    assert.equal(pedido.u, 'https://api.evogb.org/anime/waifu'); assert.ok(pedido.clave)
+    await assert.rejects(evogb('/anime/waifu', { tag: 'loli' }), /no está permitido/)
+    for (const t of ['loli', 'Shota', 'teen', 'child']) assert.equal(tagPermitido(t), false)
+    assert.equal(tagPermitido('maid'), true)
+  } finally { globalThis.fetch = real }
+})

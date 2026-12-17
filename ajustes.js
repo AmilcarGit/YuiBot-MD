@@ -50,7 +50,9 @@ export default {
     xyro: api('xyro', 'https://api.xyro.site'),
     yupra: api('yupra', 'https://api.yupra.my.id'),
     adonix: api('adonix', 'https://api-adonix.ultraplus.click'),
-    stellar: api('stellar', 'https://api.stellarwa.xyz')
+    stellar: api('stellar', 'https://api.stellarwa.xyz'),
+    // Evogb (imágenes y reacciones anime). La clave va aquí por decisión del dueño; API_EVOGB_KEY la reemplaza.
+    evogb: api('evogb', 'https://api.evogb.org', 'evogb-jRhjmDSp')
   },
   prefijos: lista(process.env.PREFIJOS, '.,!,#,/'),
   login: process.env.LOGIN === 'qr' ? 'qr' : 'codigo',
