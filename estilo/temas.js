@@ -52,6 +52,22 @@ export const temas = {
     firma: '🌸 Con cariño, Yui～'
   },
 
+  // 🌺 Marco de pétalos (también de Elyssia). Actívalo con `.tema flor`.
+  flor: {
+    nombre: 'Flor',
+    fuente: 'script',
+    emojis: {
+      titulo: '🌺', item: '❀', ok: '🌸', error: '🥀', aviso: '🍃',
+      dinero: '🪙', xp: '⭐', nivel: '🎀', racha: '🔥', regalo: '🎁',
+      trabajo: '⚒️', juego: '🎲', persona: '🌷', logro: '🏆'
+    },
+    iconos: { general: '🌺', economia: '💰', juegos: '🎮', descargas: '📥', stickers: '📌', grupo: '👥', subbots: '🤖', dueno: '👑', herramientas: '🛠️' },
+    marco: { cabeza: ['❀────╮ ', ' ╭────❀'], lado: '│ ➜ ', pie: '╰──────────────❀' },
+    nieve: '❀ ─ 🌺 ─ ❀ ─ 🌸 ─ ❀',
+    adornos: ['🌺', '🌸', '❀', '🍃', '✨'],
+    firma: '🌺 Yui～ siempre contigo'
+  },
+
   navidad: {
     nombre: 'Navidad',
     fechas: { desde: '12-01', hasta: '01-06' }, // formato MM-DD
