@@ -1,5 +1,5 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
-import { cnvYoutube, ytvideoYui, zorvynArchivo, esEnlaceYoutube, ytmp4, ytmp4Local, limpiarLocal, soltar, tomar } from '../../nucleo/descargas.js'
+import { buscarYoutube, cnvYoutube, ytvideoYui, zorvynArchivo, esEnlaceYoutube, ytmp4, ytmp4Local, limpiarLocal, soltar, tomar } from '../../nucleo/descargas.js'
 import { iniciarProgreso } from '../../nucleo/progreso.js'
 import fs from 'fs'
 import { motivo } from '../../nucleo/descargas.js'
@@ -12,7 +12,7 @@ export default {
   categoria: 'descargas',
   ayuda: 'Descarga un video de YouTube (hasta 500 MB): enlace o nombre',
   async ejecutar(sock, m, ctx) {
-    const enlace = ctx.args[0]
+    let enlace = ctx.args[0]
     const consulta = esEnlaceYoutube(enlace) ? '' : ctx.args.join(' ').trim()
     if (!esEnlaceYoutube(enlace) && !consulta) return ctx.responder(mal(dice('descargaUso', { uso: `${ctx.prefijo}ytmp4 enlace de YouTube o nombre del video` })))
     if (!tomar(ctx.numero)) return ctx.responder(mal(dice('descargaOcupada')))
@@ -21,7 +21,7 @@ export default {
       espera = await iniciarProgreso(ctx, dice('descargaEspera'))
       // 1) yt-dlp en esta máquina (si está instalado); 2) las APIs.
       let local = null
-      try { local = await ytmp4Local(enlace) } catch (error) { console.error(`ytmp4 local: ${error.message}`) }
+      try { if (!consulta) local = await ytmp4Local(enlace) } catch (error) { console.error(`ytmp4 local: ${error.message}`) }
       if (local) {
         try {
           const pie = local.titulo ? `🎬 ${local.titulo}` : '🎬'
@@ -45,7 +45,23 @@ export default {
           } finally { fs.rmSync(z.archivo, { force: true }) }
         } catch (error) { console.error(`zorvyn video: ${error.message}`) }
       }
-      if (consulta) throw new Error('No encontré ese video; prueba con el enlace.')
+      if (consulta) {
+        // /api/video falló: se busca el video y se sigue por enlace (otras rutas).
+        const [primero] = await buscarYoutube(consulta, 1).catch(() => [])
+        if (!primero?.url) throw new Error('No encontré ese video; prueba con el enlace.')
+        enlace = primero.url
+        if (!ctx.web) {
+          try {
+            const z = await zorvynArchivo({ enlace })
+            try {
+              const pie = z.titulo ? `🎬 ${z.titulo}` : '🎬'
+              if (z.bytes <= 60 * 1024 * 1024) { try { await ctx.enviar({ video: { url: z.archivo }, mimetype: 'video/mp4', caption: pie }, { quoted: m }); return } catch {} }
+              await ctx.enviar({ document: { url: z.archivo }, mimetype: 'video/mp4', fileName: `${(z.titulo || 'video').slice(0, 60)}.mp4`, caption: pie }, { quoted: m })
+              return
+            } finally { fs.rmSync(z.archivo, { force: true }) }
+          } catch (error) { console.error(`zorvyn video (enlace): ${error.message}`) }
+        }
+      }
       let v
       try { v = await ytmp4(enlace) } catch (errorApis) {
         console.error(`ytmp4 apis: ${errorApis.message}`)

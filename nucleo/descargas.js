@@ -124,7 +124,9 @@ export async function zorvynArchivo({ enlace, consulta, calidades = ['720p', '48
     const url = enlace ? new URL('/api/youtube', base) : new URL('/api/video', base)
     if (enlace) { url.searchParams.set('url', enlace); url.searchParams.set('type', 'video'); url.searchParams.set('quality', calidad) }
     else { url.searchParams.set('q', consulta); url.searchParams.set('quality', calidad) }
-    const r = await fetch(url, { signal: plazo(60000) })
+    // Los 502/503/504 de su servidor suelen ser pasajeros: se reintenta una vez.
+    let r = await fetch(url, { signal: plazo(60000) })
+    if ([502, 503, 504].includes(r.status)) { await new Promise(res => setTimeout(res, 2500)); r = await fetch(url, { signal: plazo(60000) }) }
     if (!r.ok) throw new Error(`Zorvyn ${r.status}`)
     const json = await r.json()
     const d = json?.data
