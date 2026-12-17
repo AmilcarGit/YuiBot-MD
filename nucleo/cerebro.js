@@ -1,4 +1,5 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
+import { anotar } from './estadisticas.js'
 import { decidirAcceso } from './restricciones.js'
 import { protegerEnvio } from './limite.js'
 import fs from 'fs'
@@ -132,6 +133,7 @@ async function atender(sock, m) {
   const u = usuario(numero)
   const c = chat(jid)
 
+  if (!propio && chat('_global').autoleer === true) sock.readMessages([m.key]).catch(() => {})
   const ctx = {
     sock,
     m,
@@ -186,7 +188,7 @@ async function atender(sock, m) {
   }
 
   // Baneos y silencios (el dueño siempre pasa).
-  const acceso = decidirAcceso({ esDueno, esAdmin, grupo, usuario: u, chat: c, numero, esComando: prefijosDe(sock).some(p => String(texto || '').trimStart().startsWith(p)) })
+  const acceso = decidirAcceso({ esDueno, esAdmin, grupo, usuario: u, chat: c, numero, esComando: prefijosDe(sock).some(p => String(texto || '').trimStart().startsWith(p)), antiprivado: !esSubbot(sock) && chat('_global').antiprivado === true })
   if (acceso.accion === 'borrar') { await sock.sendMessage(jid, { delete: m.key }).catch(() => {}); return }
   if (acceso.accion === 'ignorar') return
   if (acceso.accion === 'avisar') return ctx.responder(mal(`Estás baneado/a y no puedes usar el bot.\n📝 Motivo: ${acceso.motivo}`))
@@ -243,8 +245,10 @@ async function ejecutarHabilidad(ctx, habilidad, args) {
 
   try {
     await habilidad.ejecutar(sock, m, ctx)
+    anotar(chat('_global'), habilidad.nombre, true)
     return true
   } catch (error) {
+    anotar(chat('_global'), habilidad.nombre, false)
     console.error(`Error en ${habilidad.nombre}:`, error)
     await ctx.responder(mal(dice('fallo')))
     return false

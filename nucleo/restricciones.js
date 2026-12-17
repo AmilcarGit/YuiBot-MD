@@ -16,8 +16,9 @@ export function dejarHablar(c, numero) { const estaba = !!c.silenciados?.[numero
  * Qué hacer con un mensaje: 'seguir', 'ignorar', 'borrar' (silenciado en un grupo) o 'avisar' (baneado que escribió un comando).
  * El dueño del bot siempre pasa, para poder quitar los baneos.
  */
-export function decidirAcceso({ esDueno, esAdmin, grupo, usuario, chat, numero, esComando, ahora = Date.now() }) {
+export function decidirAcceso({ esDueno, esAdmin, grupo, usuario, chat, numero, esComando, antiprivado = false, ahora = Date.now() }) {
   if (esDueno) return { accion: 'seguir' }
+  if (antiprivado && !grupo) return { accion: 'ignorar' } // modo "solo grupos": los privados de otras personas no se atienden
   if (chat?.baneado) return { accion: 'ignorar' }
   if (usuario?.baneo) {
     if (!esComando) return { accion: 'ignorar' }
