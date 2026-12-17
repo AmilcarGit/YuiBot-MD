@@ -57,3 +57,21 @@ test('si Zorvyn dice ser GPT se descarta y responde el siguiente motor', async (
     assert.match(await preguntarIA('hola'), /soy Yui/)
   } finally { globalThis.fetch = real; ajustes.descargas.zorvyn.url = url0 }
 })
+
+test('zorvynArchivo baja a disco, por nombre o enlace, y baja la calidad si pesa de más', async () => {
+  const fs = await import('node:fs'); const { zorvynArchivo } = await import('../nucleo/descargas.js')
+  const real = globalThis.fetch; const url0 = ajustes.descargas.zorvyn.url; ajustes.descargas.zorvyn.url = 'https://z.example'
+  const pedidos = []
+  globalThis.fetch = async u => {
+    pedidos.push(String(u))
+    if (String(u).includes('/api/video')) return new Response(JSON.stringify({ status: true, data: { filename: 'Get Lucky.mp4', size: String(u).includes('quality=720p') ? '700.0 MB' : '30.0 MB', url: 'https://firmado.example/t' } }))
+    return new Response(Buffer.from('video'), { headers: { 'content-length': '5' } })
+  }
+  try {
+    const r = await zorvynArchivo({ consulta: 'Daft Punk Get Lucky' })
+    assert.equal(fs.readFileSync(r.archivo, 'utf8'), 'video'); assert.equal(r.titulo, 'Get Lucky'); assert.equal(r.bytes, 5)
+    assert.match(pedidos[0], /\/api\/video\?q=Daft\+Punk\+Get\+Lucky/); assert.match(pedidos[1], /quality=480p/)
+    fs.rmSync(r.archivo)
+    await assert.rejects(zorvynArchivo({ consulta: 'x', maxBytes: 4 }), /pesa demasiado/)
+  } finally { globalThis.fetch = real; ajustes.descargas.zorvyn.url = url0 }
+})

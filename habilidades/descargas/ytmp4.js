@@ -1,5 +1,5 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
-import { cnvYoutube, ytvideoYui, zorvynYoutube, esEnlaceYoutube, ytmp4, ytmp4Local, limpiarLocal, soltar, tomar } from '../../nucleo/descargas.js'
+import { cnvYoutube, ytvideoYui, zorvynArchivo, esEnlaceYoutube, ytmp4, ytmp4Local, limpiarLocal, soltar, tomar } from '../../nucleo/descargas.js'
 import { iniciarProgreso } from '../../nucleo/progreso.js'
 import fs from 'fs'
 import { motivo } from '../../nucleo/descargas.js'
@@ -10,10 +10,11 @@ export default {
   nombre: 'ytmp4',
   alias: ['video', 'mp4'],
   categoria: 'descargas',
-  ayuda: 'Descarga el video de un enlace de YouTube',
+  ayuda: 'Descarga un video de YouTube (hasta 500 MB): enlace o nombre',
   async ejecutar(sock, m, ctx) {
     const enlace = ctx.args[0]
-    if (!esEnlaceYoutube(enlace)) return ctx.responder(mal(dice('descargaUso', { uso: `${ctx.prefijo}ytmp4 enlace de YouTube` })))
+    const consulta = esEnlaceYoutube(enlace) ? '' : ctx.args.join(' ').trim()
+    if (!esEnlaceYoutube(enlace) && !consulta) return ctx.responder(mal(dice('descargaUso', { uso: `${ctx.prefijo}ytmp4 enlace de YouTube o nombre del video` })))
     if (!tomar(ctx.numero)) return ctx.responder(mal(dice('descargaOcupada')))
     let espera
     try {
@@ -32,13 +33,19 @@ export default {
       }
       if (!ctx.web) {
         try {
-          const z = await zorvynYoutube(enlace, 'video', { calidad: '720p', maxBytes: 60 * 1024 * 1024 })
-          const pie = z.titulo ? `🎬 ${z.titulo}` : '🎬'
-          try { await ctx.enviar({ video: z.buffer, mimetype: 'video/mp4', caption: pie }, { quoted: m }) }
-          catch { await ctx.enviar({ document: z.buffer, mimetype: 'video/mp4', fileName: `${(z.titulo || 'video').slice(0, 60)}.mp4` }, { quoted: m }) }
-          return
+          // Hasta 500 MB: se baja a disco y, si pasa de 60 MB, se manda como documento (WhatsApp lo permite).
+          const z = await zorvynArchivo({ enlace: consulta ? undefined : enlace, consulta })
+          try {
+            const pie = z.titulo ? `🎬 ${z.titulo}` : '🎬'
+            if (z.bytes <= 60 * 1024 * 1024) {
+              try { await ctx.enviar({ video: { url: z.archivo }, mimetype: 'video/mp4', caption: pie }, { quoted: m }); return } catch (error) { console.error(`zorvyn video como video: ${error.message}`) }
+            }
+            await ctx.enviar({ document: { url: z.archivo }, mimetype: 'video/mp4', fileName: `${(z.titulo || 'video').slice(0, 60)}.mp4`, caption: pie }, { quoted: m })
+            return
+          } finally { fs.rmSync(z.archivo, { force: true }) }
         } catch (error) { console.error(`zorvyn video: ${error.message}`) }
       }
+      if (consulta) throw new Error('No encontré ese video; prueba con el enlace.')
       let v
       try { v = await ytmp4(enlace) } catch (errorApis) {
         console.error(`ytmp4 apis: ${errorApis.message}`)

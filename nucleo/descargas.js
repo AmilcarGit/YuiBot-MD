@@ -108,6 +108,53 @@ export async function zorvynYoutube(enlace, tipo = 'audio', { calidad = '720p', 
   return { buffer, titulo: String(d.filename || '').replace(/\.[a-z0-9]{2,4}$/i, '').slice(0, 100) }
 }
 
+const aBytes = texto => { const m = String(texto || '').match(/([\d.,]+)\s*(KB|MB|GB)/i); return m ? Number(m[1].replace(',', '.')) * { KB: 1024, MB: 1048576, GB: 1073741824 }[m[2].toUpperCase()] : 0 }
+export const MAX_VIDEO_BYTES = 500 * 1024 * 1024
+
+/**
+ * Video grande con Zorvyn: se baja a un archivo temporal (no a memoria) hasta `maxBytes` (500 MB).
+ * `consulta` busca y baja con /api/video?q=; con `enlace` usa /api/youtube. Si la calidad pesa de más, prueba una menor.
+ * Devuelve { archivo, titulo, bytes }; quien lo recibe debe borrar el archivo (limpiarLocal).
+ */
+export async function zorvynArchivo({ enlace, consulta, calidades = ['720p', '480p', '360p'], maxBytes = MAX_VIDEO_BYTES } = {}) {
+  const base = ajustes.descargas.zorvyn?.url
+  if (!base) throw new Error('zorvyn sin configurar')
+  let ultimo = new Error('Zorvyn sin enlace')
+  for (const calidad of calidades) {
+    const url = enlace ? new URL('/api/youtube', base) : new URL('/api/video', base)
+    if (enlace) { url.searchParams.set('url', enlace); url.searchParams.set('type', 'video'); url.searchParams.set('quality', calidad) }
+    else { url.searchParams.set('q', consulta); url.searchParams.set('quality', calidad) }
+    const r = await fetch(url, { signal: plazo(60000) })
+    if (!r.ok) throw new Error(`Zorvyn ${r.status}`)
+    const json = await r.json()
+    const d = json?.data
+    if (!json?.status || !/^https?:\/\//.test(d?.url || '')) throw new Error('Zorvyn sin enlace')
+    const anunciado = aBytes(d.size)
+    if (anunciado > maxBytes) { ultimo = new Error('el video pesa demasiado'); continue }
+    const f = await fetch(d.url, { redirect: 'follow', signal: AbortSignal.timeout(15 * 60 * 1000) })
+    if (!f.ok || !f.body) throw new Error(`Zorvyn descarga ${f.status}`)
+    if (Number(f.headers.get('content-length') || 0) > maxBytes) { ultimo = new Error('el video pesa demasiado'); continue }
+    const archivo = path.join(os.tmpdir(), `yui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`)
+    const salida = fs.createWriteStream(archivo)
+    let bytes = 0
+    try {
+      for await (const trozo of f.body) {
+        bytes += trozo.length
+        if (bytes > maxBytes) throw new Error('el video pesa demasiado')
+        if (!salida.write(trozo)) await new Promise(res => salida.once('drain', res))
+      }
+      await new Promise((res, rej) => salida.end(err => err ? rej(err) : res()))
+    } catch (error) {
+      salida.destroy(); fs.rmSync(archivo, { force: true })
+      if (/pesa demasiado/.test(error.message)) { ultimo = error; continue }
+      throw error
+    }
+    if (!bytes) { fs.rmSync(archivo, { force: true }); throw new Error('archivo vacío') }
+    return { archivo, bytes, titulo: String(d.filename || '').replace(/\.[a-z0-9]{2,4}$/i, '').slice(0, 100) }
+  }
+  throw ultimo
+}
+
 export const esEnlaceCapcut = t => /^https?:\/\/(www\.)?capcut\.com\//i.test(String(t || '').trim())
 
 /** Plantilla de CapCut con Zorvyn (/api/capcut): { url, titulo, autor, calidad, duracion, miniatura }. */
