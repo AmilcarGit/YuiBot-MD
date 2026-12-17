@@ -36,6 +36,22 @@ export const temas = {
     firma: '🌸 Yui siempre está contigo～'
   },
 
+  // 🌸 Decoración de Elyssia MD (el bot anterior): marcos con ⸙══❀. Actívala con `.tema elyssia`.
+  elyssia: {
+    nombre: 'Elyssia',
+    fuente: 'mini',
+    emojis: {
+      titulo: '🌸', item: '❀', ok: '✨', error: '💦', aviso: '🌙',
+      dinero: '🪙', xp: '⭐', nivel: '🎀', racha: '🔥', regalo: '🎁',
+      trabajo: '⚒️', juego: '🎲', persona: '🌷', logro: '🏆'
+    },
+    iconos: { general: '🌸', economia: '💰', juegos: '🎮', descargas: '📥', stickers: '📌', grupo: '👥', subbots: '🤖', dueno: '👑', herramientas: '🛠️' },
+    marco: { cabeza: ['⸙══❀ ', ' ❀══⸙'], lado: '═⸙➜ ', pie: '❀═════════════⸙' },
+    nieve: '❀ ・ ⸙ ・ 🌸 ・ ⸙ ・ ❀',
+    adornos: ['🌸', '❀', '✨', '💖', '⭐'],
+    firma: '🌸 Con cariño, Yui～'
+  },
+
   navidad: {
     nombre: 'Navidad',
     fechas: { desde: '12-01', hasta: '01-06' }, // formato MM-DD
