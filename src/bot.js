@@ -50,12 +50,15 @@ export function crearBot({ sock, permitidos = [], musica = musicaReal, limites =
         const otra = limites.puedeLlamar(destino, ahora())
         if (otra) { borrar(archivo); return decir(chat, `⏳ ${otra}`) }
         await decir(chat, `📞 Te llamo con: ${v.titulo}`)
-        const llamada = await sock.initiateCall(destino, { audioSource: archivo, durationMs: duracionLlamada(v.segundos), repeatAudio: false, preRingingTimeoutMs: 25000 })
+        const llamada = await sock.initiateCall(destino, { audioSource: process.env.LLAMADAS_AUDIO === 'silence' ? 'silence' : archivo, durationMs: duracionLlamada(v.segundos), repeatAudio: false, preRingingTimeoutMs: 25000 })
         limites.empezar(destino, llamada.callId, ahora())
         let cerrada = false
         const fin = () => { if (cerrada) return; cerrada = true; limites.terminar(destino); borrar(archivo) }
         for (const evento of ['ringing', 'accepted', 'connected', 'reconnecting', 'ended']) llamada.on(evento, d => console.log(`📞 llamada ${llamada.callId}: ${evento}${d ? ' ' + JSON.stringify(d).slice(0, 200) : ''}`))
         console.log(`📞 llamada ${llamada.callId} iniciada hacia ${destino}`)
+        // Memoria durante la llamada: el contenedor tiene 1 GB y algo lo está matando (código 137).
+        const medidor = setInterval(() => { const m = process.memoryUsage(); console.log(`🧠 rss=${Math.round(m.rss / 1048576)}MB heap=${Math.round(m.heapUsed / 1048576)}MB ext=${Math.round(m.external / 1048576)}MB buf=${Math.round(m.arrayBuffers / 1048576)}MB`) }, 500)
+        llamada.once?.('ended', () => clearInterval(medidor)); setTimeout(() => clearInterval(medidor), 60000)
         llamada.on('ended', fin)
         llamada.on('error', error => { console.error(`llamada ${llamada.callId}: ${error?.message || error}`); fin() })
       } catch (error) {
