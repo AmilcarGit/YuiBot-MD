@@ -15,6 +15,8 @@ export const estado = { codigo: '', pedidoEn: 0, vinculado: false }
 export async function vincular({ carpeta, numero }) {
   const { connectBot } = await import('yui-bails')
   fs.mkdirSync(carpeta, { recursive: true })
+  // Credenciales a medias de un intento anterior hacen que WhatsApp responda 401 y la librería se detenga: se empieza limpio (solo el contenido, la carpeta es un volumen).
+  if (!yaVinculado(carpeta)) for (const f of fs.readdirSync(carpeta)) fs.rmSync(path.join(carpeta, f), { recursive: true, force: true })
   const bot = await connectBot({
     authDir: carpeta,
     number: numero,
