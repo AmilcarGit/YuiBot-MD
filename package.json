@@ -13,6 +13,6 @@
   "dependencies": {
     "@innovatorssoft/baileys": "^7.4.9",
     "pino": "^9.6.0",
-    "yui-bails": "npm:@yui-bails/yui-bails@^1.0.0"
+    "yui-bails": "npm:@yui-bails/yui-bails@^1.4.0"
   }
 }

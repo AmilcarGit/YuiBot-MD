@@ -68,7 +68,7 @@ const marca = `${carpetaAuth}/.vinculado-con-yui`
 ;(async () => {
   if (!yaVinculado(carpetaAuth)) {
     if (process.env.PORT) abrirPagina({ puerto: Number(process.env.PORT), token: process.env.PAGINA_TOKEN })
-    await vincular({ carpeta: carpetaAuth, numero, codigoFijo: process.env.CODIGO_VINCULACION })
+    await vincular({ carpeta: carpetaAuth, numero })
     fs.writeFileSync(marca, String(Date.now()))
   }
   await conectar()
