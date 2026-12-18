@@ -1,6 +1,13 @@
 // YuiLlamadas: conexión a WhatsApp con la librería que trae llamadas de voz (@innovatorssoft/baileys, MIT).
 import pino from 'pino'
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers } from '@innovatorssoft/baileys'
+
+// La librería puede exportar de varias formas (CommonJS/ESM): se toma lo que haya, igual que en YuiBot-MD.
+const ns = await import('@innovatorssoft/baileys')
+const base = ns.default
+const lib = { ...(base && typeof base === 'object' ? base : {}), ...ns }
+const makeWASocket = typeof base === 'function' ? base : (ns.makeWASocket ?? base?.default ?? base?.makeWASocket)
+const { useMultiFileAuthState, DisconnectReason, Browsers } = lib
+if (typeof makeWASocket !== 'function') { console.error(`No encontré makeWASocket en la librería. Exporta: ${Object.keys(ns).slice(0, 30).join(', ')}`); process.exit(1) }
 import { crearBot } from './bot.js'
 
 const numero = (process.env.LLAMADAS_NUMERO || '').replace(/\D/g, '')
