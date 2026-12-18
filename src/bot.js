@@ -58,7 +58,8 @@ export function crearBot({ sock, permitidos = [], musica = musicaReal, limites =
         console.log(`📞 llamada ${llamada.callId} iniciada hacia ${destino}`)
         // Memoria durante la llamada: el contenedor tiene 1 GB y algo lo está matando (código 137).
         const medidor = setInterval(() => { const m = process.memoryUsage(); console.log(`🧠 rss=${Math.round(m.rss / 1048576)}MB heap=${Math.round(m.heapUsed / 1048576)}MB ext=${Math.round(m.external / 1048576)}MB buf=${Math.round(m.arrayBuffers / 1048576)}MB`) }, 500)
-        llamada.once?.('ended', () => clearInterval(medidor)); setTimeout(() => clearInterval(medidor), 60000)
+        medidor.unref?.()
+        llamada.once?.('ended', () => clearInterval(medidor)); setTimeout(() => clearInterval(medidor), 60000).unref?.()
         llamada.on('ended', fin)
         llamada.on('error', error => { console.error(`llamada ${llamada.callId}: ${error?.message || error}`); fin() })
       } catch (error) {
