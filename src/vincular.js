@@ -11,26 +11,42 @@ export function yaVinculado(carpeta) {
 /** Último código pedido, para mostrarlo en la página. */
 export const estado = { codigo: '', pedidoEn: 0, vinculado: false }
 
-/** Devuelve cuando WhatsApp confirma el vínculo y la sesión quedó guardada. connectBot reconecta y renueva el código solo. */
+const vaciar = carpeta => { for (const f of fs.readdirSync(carpeta)) fs.rmSync(path.join(carpeta, f), { recursive: true, force: true }) }
+
+/** Devuelve cuando WhatsApp confirma el vínculo y la sesión quedó guardada. connectBot reconecta y renueva el código solo;
+ *  si WhatsApp cierra la sesión (401) la librería se detiene, así que aquí se empieza de cero otra vez. */
 export async function vincular({ carpeta, numero }) {
   const { connectBot } = await import('yui-bails')
   fs.mkdirSync(carpeta, { recursive: true })
-  // Credenciales a medias de un intento anterior hacen que WhatsApp responda 401 y la librería se detenga: se empieza limpio (solo el contenido, la carpeta es un volumen).
-  if (!yaVinculado(carpeta)) for (const f of fs.readdirSync(carpeta)) fs.rmSync(path.join(carpeta, f), { recursive: true, force: true })
-  const bot = await connectBot({
-    authDir: carpeta,
-    number: numero,
-    config: { logger: pino({ level: 'silent' }) },
-    onCode: ({ code, formatted }) => {
-      estado.codigo = code; estado.pedidoEn = Date.now()
-      console.log(`\n🔑 [Yui-Bails] Código de vinculación: ${formatted}\n`)
-    },
-    onClose: ({ reason, willReconnect, message }) => console.log(`[Yui-Bails] conexión cerrada (${reason}) ${willReconnect ? '→ reconecta' : ''} ${message}`),
-    log: l => console.log(l)
-  })
-  await bot.ready
-  estado.vinculado = true
-  console.log('✅ Número vinculado con Yui-Bails')
-  await new Promise(r => setTimeout(r, 4000)) // deja que termine de guardar las credenciales
-  await bot.stop()
+  const nivel = process.env.LOG_LEVEL || 'debug' // mientras se vincula se ve lo que dice WhatsApp
+  for (;;) {
+    // Credenciales a medias de un intento anterior hacen que WhatsApp responda 401: se empieza limpio (solo el contenido, la carpeta es un volumen).
+    if (!yaVinculado(carpeta)) vaciar(carpeta)
+    let avisarCierre
+    const cerrado = new Promise(r => { avisarCierre = r })
+    const bot = await connectBot({
+      authDir: carpeta,
+      number: numero,
+      config: { logger: pino({ level: nivel }) },
+      onCode: ({ code, formatted }) => {
+        estado.codigo = code; estado.pedidoEn = Date.now()
+        console.log(`\n🔑 [Yui-Bails] Código de vinculación: ${formatted}\n`)
+      },
+      onClose: ({ reason, willReconnect, message }) => {
+        console.log(`[Yui-Bails] conexión cerrada (${reason}) ${willReconnect ? '→ reconecta' : '→ se detuvo'} ${message}`)
+        if (!willReconnect) avisarCierre('detenido')
+      },
+      log: l => console.log(l)
+    })
+    const quien = await Promise.race([bot.ready.then(() => 'listo'), cerrado])
+    if (quien === 'listo') {
+      estado.vinculado = true
+      console.log('✅ Número vinculado con Yui-Bails')
+      await new Promise(r => setTimeout(r, 4000)) // deja que termine de guardar las credenciales
+      await bot.stop()
+      return
+    }
+    estado.codigo = ''
+    await new Promise(r => setTimeout(r, 3000))
+  }
 }
