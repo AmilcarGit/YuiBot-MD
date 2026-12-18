@@ -54,6 +54,8 @@ export function crearBot({ sock, permitidos = [], musica = musicaReal, limites =
         limites.empezar(destino, llamada.callId, ahora())
         let cerrada = false
         const fin = () => { if (cerrada) return; cerrada = true; limites.terminar(destino); borrar(archivo) }
+        for (const evento of ['ringing', 'accepted', 'connected', 'reconnecting', 'ended']) llamada.on(evento, d => console.log(`📞 llamada ${llamada.callId}: ${evento}${d ? ' ' + JSON.stringify(d).slice(0, 200) : ''}`))
+        console.log(`📞 llamada ${llamada.callId} iniciada hacia ${destino}`)
         llamada.on('ended', fin)
         llamada.on('error', error => { console.error(`llamada ${llamada.callId}: ${error?.message || error}`); fin() })
       } catch (error) {

@@ -21,7 +21,7 @@ if (!numero) { console.error('Falta LLAMADAS_NUMERO (el número del bot, con có
 
 async function conectar() {
   const { state, saveCreds } = await useMultiFileAuthState(carpetaAuth)
-  const sock = makeWASocket({ auth: state, printQRInTerminal: false, browser: Browsers.ubuntu('YuiLlamadas'), logger: pino({ level: 'silent' }) })
+  const sock = makeWASocket({ auth: state, printQRInTerminal: false, browser: Browsers.ubuntu('YuiLlamadas'), logger: pino({ level: process.env.LOG_LEVEL || 'info' }) })
   sock.ev.on('creds.update', saveCreds)
 
   if (!sock.authState.creds.registered) {
