@@ -25,7 +25,13 @@ async function conectar() {
   if (!sock.authState.creds.registered) {
     // El código sale en los logs: WhatsApp > Dispositivos vinculados > Vincular con el número de teléfono.
     setTimeout(async () => {
-      try { console.log(`\n🔑 Código de vinculación: ${await sock.requestPairingCode(numero)}\n`) } catch (error) { console.error(`No pude pedir el código: ${error.message}`) }
+      try {
+        // La librería trae por defecto el código "INOVATOR", que tiene I y O: WhatsApp no los acepta (usa 0 y 1) y falla al vincular.
+        // Se pide uno propio, al azar, con letras que sí valen (sin 0, I, O ni U).
+        const alfabeto = '123456789ABCDEFGHJKLMNPQRSTVWXYZ'
+        const codigo = Array.from({ length: 8 }, () => alfabeto[Math.floor(Math.random() * alfabeto.length)]).join('')
+        console.log(`\n🔑 Código de vinculación: ${await sock.requestPairingCode(numero, codigo)}\n`)
+      } catch (error) { console.error(`No pude pedir el código: ${error.message}`) }
     }, 3000)
   }
 
