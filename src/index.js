@@ -29,7 +29,9 @@ async function conectar() {
         // La librería trae por defecto el código "INOVATOR", que tiene I y O: WhatsApp no los acepta (usa 0 y 1) y falla al vincular.
         // Se pide uno propio, al azar, con letras que sí valen (sin 0, I, O ni U).
         const alfabeto = '123456789ABCDEFGHJKLMNPQRSTVWXYZ'
-        const codigo = Array.from({ length: 8 }, () => alfabeto[Math.floor(Math.random() * alfabeto.length)]).join('')
+        // CODIGO_VINCULACION fija el código (8 letras válidas) para poder tenerlo listo: cada intento dura ~2 min y se renueva solo.
+        const fijo = (process.env.CODIGO_VINCULACION || '').toUpperCase()
+        const codigo = new RegExp(`^[${alfabeto}]{8}$`).test(fijo) ? fijo : Array.from({ length: 8 }, () => alfabeto[Math.floor(Math.random() * alfabeto.length)]).join('')
         console.log(`\n🔑 Código de vinculación: ${await sock.requestPairingCode(numero, codigo)}\n`)
       } catch (error) { console.error(`No pude pedir el código: ${error.message}`) }
     }, 3000)
