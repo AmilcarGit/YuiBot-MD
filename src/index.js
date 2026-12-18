@@ -1,4 +1,5 @@
 // YuiLlamadas: conexión a WhatsApp con la librería que trae llamadas de voz (@innovatorssoft/baileys, MIT).
+import fs from 'node:fs'
 import pino from 'pino'
 
 // La librería puede exportar de varias formas (CommonJS/ESM): se toma lo que haya, igual que en YuiBot-MD.
@@ -36,10 +37,16 @@ async function conectar() {
   sock.ev.on('call.incoming', sesion => bot.alLlegarLlamada(sesion).catch(error => console.error(`llamada entrante: ${error.message}`)))
 
   sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+    console.log(`connection.update: ${connection || '-'}${lastDisconnect ? ` (código ${lastDisconnect.error?.output?.statusCode}, ${lastDisconnect.error?.message})` : ''}`)
     if (connection === 'open') console.log('✅ YuiLlamadas conectada')
     if (connection === 'close') {
       const codigo = lastDisconnect?.error?.output?.statusCode
-      if (codigo === DisconnectReason.loggedOut) { console.error('Sesión cerrada desde el teléfono: borra la carpeta de sesión y vincula de nuevo.'); process.exit(1) }
+      if (codigo === DisconnectReason.loggedOut) {
+        // Sesión inválida o cerrada desde el teléfono: se borra y se empieza limpia (nuevo código), sin caerse en bucle.
+        console.error('Sesión cerrada o inválida: se borra y se pide un código nuevo.')
+        fs.rmSync(carpetaAuth, { recursive: true, force: true }); fs.mkdirSync(carpetaAuth, { recursive: true })
+        return setTimeout(conectar, 8000)
+      }
       console.log(`Conexión cerrada (${codigo}); reconectando…`)
       setTimeout(conectar, 4000)
     }
