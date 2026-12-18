@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import pino from 'pino'
 import { vincular, yaVinculado } from './vincular.js'
+import { abrirPagina } from './pagina.js'
 
 // La librería puede exportar de varias formas (CommonJS/ESM): se toma lo que haya, igual que en YuiBot-MD.
 const ns = await import('@innovatorssoft/baileys')
@@ -27,13 +28,7 @@ async function conectar() {
     // El código sale en los logs: WhatsApp > Dispositivos vinculados > Vincular con el número de teléfono.
     setTimeout(async () => {
       try {
-        // La librería trae por defecto el código "INOVATOR", que tiene I y O: WhatsApp no los acepta (usa 0 y 1) y falla al vincular.
-        // Se pide uno propio, al azar, con letras que sí valen (sin 0, I, O ni U).
-        const alfabeto = '123456789ABCDEFGHJKLMNPQRSTVWXYZ'
-        // CODIGO_VINCULACION fija el código (8 letras válidas) para poder tenerlo listo: cada intento dura ~2 min y se renueva solo.
-        const fijo = (process.env.CODIGO_VINCULACION || '').toUpperCase()
-        const codigo = new RegExp(`^[${alfabeto}]{8}$`).test(fijo) ? fijo : Array.from({ length: 8 }, () => alfabeto[Math.floor(Math.random() * alfabeto.length)]).join('')
-        console.log(`\n🔑 Código de vinculación: ${await sock.requestPairingCode(numero, codigo)}\n`)
+        console.log(`\n🔑 Código de vinculación: ${await sock.requestPairingCode(numero)}\n`)
       } catch (error) { console.error(`No pude pedir el código: ${error.message}`) }
     }, 3000)
   }
@@ -72,6 +67,7 @@ async function conectar() {
 const marca = `${carpetaAuth}/.vinculado-con-yui`
 ;(async () => {
   if (!yaVinculado(carpetaAuth)) {
+    if (process.env.PORT) abrirPagina({ puerto: Number(process.env.PORT), token: process.env.PAGINA_TOKEN })
     await vincular({ carpeta: carpetaAuth, numero, codigoFijo: process.env.CODIGO_VINCULACION })
     fs.writeFileSync(marca, String(Date.now()))
   }

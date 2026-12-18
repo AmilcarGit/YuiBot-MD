@@ -10,10 +10,14 @@ export function yaVinculado(carpeta) {
   try { return JSON.parse(fs.readFileSync(path.join(carpeta, 'creds.json'), 'utf8'))?.registered === true } catch { return false }
 }
 
+/** Código propio solo si se pidió uno válido; si no, undefined y la librería genera el suyo (los propios no los acepta bien el teléfono). */
 export const codigoDe = fijo => {
   const f = String(fijo || '').toUpperCase()
-  return new RegExp(`^[${ALFABETO}]{8}$`).test(f) ? f : Array.from({ length: 8 }, () => ALFABETO[Math.floor(Math.random() * ALFABETO.length)]).join('')
+  return new RegExp(`^[${ALFABETO}]{8}$`).test(f) ? f : undefined
 }
+
+/** Último código pedido, para mostrarlo en la página (así no hace falta esperar a nadie que lo copie de los logs). */
+export const estado = { codigo: '', pedidoEn: 0, vinculado: false }
 
 async function cargarYui() {
   const ns = await import('yui-bails')
@@ -36,13 +40,14 @@ export async function vincular({ carpeta, numero, codigoFijo }) {
         setTimeout(async () => {
           try {
             const codigo = codigoDe(codigoFijo)
-            const mostrado = await sock.requestPairingCode(numero, codigo).catch(() => sock.requestPairingCode(numero))
+            const mostrado = codigo ? await sock.requestPairingCode(numero, codigo) : await sock.requestPairingCode(numero)
+            estado.codigo = mostrado; estado.pedidoEn = Date.now()
             console.log(`\n🔑 [Yui-Bails] Código de vinculación: ${mostrado}\n`)
           } catch (error) { console.error(`No pude pedir el código: ${error.message}`) }
         }, 3000)
       }
       sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
-        if (connection === 'open') { console.log('✅ Número vinculado con Yui-Bails'); setTimeout(() => { try { sock.end?.(undefined) } catch {} resolve('listo') }, 4000) }
+        if (connection === 'open') { estado.vinculado = true; console.log('✅ Número vinculado con Yui-Bails'); setTimeout(() => { try { sock.end?.(undefined) } catch {} resolve('listo') }, 4000) }
         if (connection === 'close') {
           const codigoCierre = lastDisconnect?.error?.output?.statusCode
           console.log(`[Yui-Bails] conexión cerrada (${codigoCierre})`)
