@@ -44,7 +44,8 @@ async function conectar() {
       if (codigo === DisconnectReason.loggedOut) {
         // Sesión inválida o cerrada desde el teléfono: se borra y se empieza limpia (nuevo código), sin caerse en bucle.
         console.error('Sesión cerrada o inválida: se borra y se pide un código nuevo.')
-        fs.rmSync(carpetaAuth, { recursive: true, force: true }); fs.mkdirSync(carpetaAuth, { recursive: true })
+        // Solo el contenido: la carpeta es el punto de montaje del volumen y no se puede borrar.
+        for (const f of fs.readdirSync(carpetaAuth)) fs.rmSync(`${carpetaAuth}/${f}`, { recursive: true, force: true })
         return setTimeout(conectar, 8000)
       }
       console.log(`Conexión cerrada (${codigo}); reconectando…`)
