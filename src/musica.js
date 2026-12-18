@@ -2,8 +2,9 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { execFile } from 'node:child_process'
 
-const MAX_BYTES = 80 * 1024 * 1024
+const MAX_SEGUNDOS = 600
 const base = () => (process.env.ZORVYN_URL?.trim() || 'https://www.zorvyn.duckdns.org').replace(/\/$/, '')
 
 /** Primer video de YouTube que encuentra: { url, titulo, segundos } o null. */
@@ -31,13 +32,18 @@ export async function bajarAudio(enlace, pedir = fetch) {
   if (!r.ok) throw new Error(`Audio ${r.status}`)
   const d = (await r.json())?.data
   if (!/^https?:\/\//.test(d?.url || '')) throw new Error('La API no dio enlace de audio')
-  const f = await pedir(d.url, { redirect: 'follow', signal: AbortSignal.timeout(120000) })
-  if (!f.ok) throw new Error(`Descarga ${f.status}`)
-  if (Number(f.headers.get('content-length') || 0) > MAX_BYTES) throw new Error(`El audio pesa demasiado (${Math.round(Number(f.headers.get('content-length')) / 1048576)} MB)`)
-  const buffer = Buffer.from(await f.arrayBuffer())
-  if (!buffer.length || buffer.length > MAX_BYTES) throw new Error('Audio vacío o demasiado pesado')
   const carpeta = path.join(os.tmpdir(), 'yuillamadas'); fs.mkdirSync(carpeta, { recursive: true })
-  const archivo = path.join(carpeta, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${/\.(mp3|m4a|wav|ogg|opus)/i.exec(d.extension ? `.${d.extension}` : '')?.[1] || 'mp3'}`)
-  fs.writeFileSync(archivo, buffer)
+  const archivo = path.join(carpeta, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp3`)
+  await convertir(d.url, archivo)
   return { archivo }
+}
+
+/** La API a veces entrega archivos enormes (99 MB). ffmpeg lee el enlace directo y deja solo audio, mono, ligero y de a lo más 10 min. */
+export function convertir(entrada, salida, ejecutar = execFile) {
+  return new Promise((resolve, reject) => {
+    ejecutar('ffmpeg', ['-y', '-v', 'error', '-i', entrada, '-vn', '-t', String(MAX_SEGUNDOS), '-ac', '1', '-ar', '16000', '-b:a', '48k', salida], { timeout: 180000 }, error => {
+      if (error) return reject(new Error(`No pude preparar el audio: ${String(error.message).split('\n')[0].slice(0, 120)}`))
+      try { fs.statSync(salida).size > 0 ? resolve() : reject(new Error('Audio vacío')) } catch { reject(new Error('Audio vacío')) }
+    })
+  })
 }

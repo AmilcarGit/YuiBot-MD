@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { EventEmitter } from 'node:events'
 import { crearLimites, duracionLlamada, leerComando, permitido, MAX_POR_HORA } from '../src/limites.js'
 import { crearBot } from '../src/bot.js'
@@ -74,4 +77,15 @@ test('si la descarga falla avisa sin llamar', async () => {
 test('buscar lee el primer video de Zorvyn', async () => {
   const pedir = async () => new Response(JSON.stringify({ status: true, data: [{ type: 'channel' }, { type: 'video', url: 'https://youtube.com/watch?v=a', title: 'San Lucas', seconds: 229 }] }))
   assert.deepEqual(await buscar('san lucas', pedir), { url: 'https://youtube.com/watch?v=a', titulo: 'San Lucas', segundos: 229 })
+})
+
+test('convertir pide a ffmpeg solo audio liviano de máximo 10 minutos y falla con claridad', async () => {
+  const { convertir } = await import('../src/musica.js')
+  let args
+  const ok = (cmd, a, o, cb) => { args = a; fs.writeFileSync(a.at(-1), 'x'); cb(null) }
+  const salida = path.join(os.tmpdir(), `t-${Date.now()}.mp3`)
+  await convertir('http://x/a', salida, ok)
+  fs.rmSync(salida, { force: true })
+  assert.ok(args.includes('-vn') && args.includes('600') && args.includes('-ac'))
+  await assert.rejects(convertir('http://x/a', salida, (c, a, o, cb) => cb(new Error('boom\nmás'))), /No pude preparar el audio: boom/)
 })
