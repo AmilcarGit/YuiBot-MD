@@ -1,6 +1,7 @@
 // YuiLlamadas: conexión a WhatsApp con la librería que trae llamadas de voz (@innovatorssoft/baileys, MIT).
 import fs from 'node:fs'
 import pino from 'pino'
+import { vincular, yaVinculado } from './vincular.js'
 
 // La librería puede exportar de varias formas (CommonJS/ESM): se toma lo que haya, igual que en YuiBot-MD.
 const ns = await import('@innovatorssoft/baileys')
@@ -51,6 +52,12 @@ async function conectar() {
       const codigo = lastDisconnect?.error?.output?.statusCode
       if (codigo === DisconnectReason.loggedOut) {
         // Sesión inválida o cerrada desde el teléfono: se borra y se empieza limpia (nuevo código), sin caerse en bucle.
+        let recienVinculada = false
+        try { recienVinculada = Date.now() - Number(fs.readFileSync(marca, 'utf8')) < 5 * 60 * 1000 } catch {}
+        if (recienVinculada) {
+          console.error('⚠️ La librería de llamadas rechazó la sesión creada con Yui-Bails (no son compatibles). Me detengo sin borrar nada.')
+          return setInterval(() => {}, 1 << 30)
+        }
         console.error('Sesión cerrada o inválida: se borra y se pide un código nuevo.')
         // Solo el contenido: la carpeta es el punto de montaje del volumen y no se puede borrar.
         for (const f of fs.readdirSync(carpetaAuth)) fs.rmSync(`${carpetaAuth}/${f}`, { recursive: true, force: true })
@@ -62,4 +69,11 @@ async function conectar() {
   })
 }
 
-conectar().catch(error => { console.error(error); process.exit(1) })
+const marca = `${carpetaAuth}/.vinculado-con-yui`
+;(async () => {
+  if (!yaVinculado(carpetaAuth)) {
+    await vincular({ carpeta: carpetaAuth, numero, codigoFijo: process.env.CODIGO_VINCULACION })
+    fs.writeFileSync(marca, String(Date.now()))
+  }
+  await conectar()
+})().catch(error => { console.error(error); process.exit(1) })
