@@ -13,6 +13,10 @@ const { useMultiFileAuthState, DisconnectReason, Browsers } = lib
 if (typeof makeWASocket !== 'function') { console.error(`No encontré makeWASocket en la librería. Exporta: ${Object.keys(ns).slice(0, 30).join(', ')}`); process.exit(1) }
 import { crearBot } from './bot.js'
 
+process.on('uncaughtException', e => { console.error('💥 uncaughtException:', e?.stack || e); process.exit(1) })
+process.on('unhandledRejection', e => console.error('⚠️ unhandledRejection:', e?.stack || e))
+process.on('SIGTERM', () => { console.log('SIGTERM recibido (Railway está parando el contenedor)'); process.exit(0) })
+
 const numero = (process.env.LLAMADAS_NUMERO || '').replace(/\D/g, '')
 const permitidos = (process.env.LLAMADAS_PERMITIDOS || '').split(',').map(n => n.replace(/\D/g, '')).filter(Boolean)
 const carpetaAuth = process.env.AUTH_DIR?.trim() || './auth'

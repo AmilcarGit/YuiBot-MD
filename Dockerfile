@@ -5,4 +5,5 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install --omit=dev
 COPY . .
-CMD ["node", "src/index.js"]
+# El código de salida dice qué lo mató: 139 = fallo nativo (segfault), 137 = sin memoria o matado, 134 = abort.
+CMD ["sh", "-c", "node src/index.js; c=$?; echo \"💥 El proceso terminó con código $c\"; exit $c"]
