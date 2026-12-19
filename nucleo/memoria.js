@@ -25,6 +25,8 @@ const base = {
   vipHasta: 0,
   ultimoGachaDiario: 0,
   boletos: 0,
+  ultimoPokemon: 0,
+  pokedex: {},
   ultimoXp: 0,
   semana: '',
   xpSemana: 0,
