@@ -4,6 +4,7 @@ import { logros, trabajos } from '../../nucleo/juego.js'
 import { caja, temaActivo } from '../../estilo/index.js'
 import { api, activa } from '../../nucleo/api.js'
 import { conBotones } from '../../nucleo/botones.js'
+import { esVip } from '../../nucleo/vip.js'
 
 export default {
   nombre: 'perfil',
@@ -28,7 +29,7 @@ export default {
     }
 
     await conBotones(ctx, caja('Perfil', [
-      `${e.persona} ${u.nombre}`,
+      `${e.persona} ${u.nombre}${esVip(u) ? ' ⭐' : ''}`,
       '',
       `${e.nivel} Nivel: ${u.nivel}`,
       `${e.xp} XP: ${formato(u.xp)}`,
