@@ -39,10 +39,13 @@ export default {
   async ejecutar(sock, m, ctx) {
     const u = ctx.usuario
     const diez = esDiez(ctx.args[0])
-    const costo = diez ? COSTO_X10 : COSTO
+    // Un boleto (del .gachadiario) paga una tirada sencilla.
+    const conBoleto = !diez && u.boletos > 0
+    const costo = conBoleto ? 0 : diez ? COSTO_X10 : COSTO
     if (u.monedas < costo) return ctx.responder(mal(dice('gachaSinMonedas', { costo })))
 
     u.monedas -= costo
+    if (conBoleto) u.boletos--
     const e = temaActivo().emojis
     const suerte = Boolean(u.inventario.amuleto)
     const botones = [{ texto: `🎰 Otra (${COSTO})`, cmd: 'gacha' }, { texto: `🎰 x10 (${COSTO_X10})`, cmd: 'gacha 10' }, { texto: '🎴 Mi colección', cmd: 'harem' }]
@@ -71,7 +74,7 @@ export default {
       `${MARCAS[t.rareza]} ${t.personaje} · ${t.rareza}`,
       t.nuevo ? '✨ ¡Nuevo en tu colección!' : `🔁 Repetido (tienes ${u.coleccion[t.personaje]})`,
       t.garantizada && '🎯 Tirada garantizada',
-      `${e.dinero} Te quedan ${formato(u.monedas)}`,
+      conBoleto ? `🎟️ Usaste un boleto (te quedan ${u.boletos})` : `${e.dinero} Te quedan ${formato(u.monedas)}`,
       pie,
       nuevoLogro && `${e.logro} Logro: Personaje legendario`
     ]), botones, png)

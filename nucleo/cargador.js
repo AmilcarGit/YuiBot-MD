@@ -5,6 +5,10 @@ import chokidar from 'chokidar'
 
 const raiz = path.resolve('habilidades')
 const porArchivo = new Map()
+const fallos = new Map()
+
+/** Archivos de habilidades que no cargaron: [{ archivo, error }]. */
+export const fallosDeCarga = () => [...fallos].map(([archivo, error]) => ({ archivo, error }))
 
 export const habilidades = new Map()
 
@@ -24,14 +28,17 @@ async function cargar(ruta) {
     const { default: habilidad } = await import(url)
     if (!habilidad?.nombre || typeof habilidad.ejecutar !== 'function') return
     porArchivo.set(ruta, habilidad)
+    fallos.delete(path.relative(raiz, ruta))
     reindexar()
   } catch (error) {
+    fallos.set(path.relative(raiz, ruta), error.message)
     console.error(`Error en ${path.relative(raiz, ruta)}: ${error.message}`)
   }
 }
 
 function quitar(ruta) {
   porArchivo.delete(ruta)
+  fallos.delete(path.relative(raiz, ruta))
   reindexar()
 }
 

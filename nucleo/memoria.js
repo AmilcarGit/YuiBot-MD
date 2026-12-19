@@ -23,6 +23,8 @@ const base = {
   ultimoMinar: 0,
   ultimoCofre: 0,
   vipHasta: 0,
+  ultimoGachaDiario: 0,
+  boletos: 0,
   ultimoXp: 0,
   semana: '',
   xpSemana: 0,
