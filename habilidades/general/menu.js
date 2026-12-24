@@ -86,7 +86,7 @@ export function menuCompacto({ tema, nombre, nombreBot = ajustes.nombre, prefijo
     [Number.isFinite(usuario.monedas) && `${t.dinero} ${formato(usuario.monedas)}`, usuario.racha && `${t.racha} Racha ${usuario.racha}`, `⚙️ Prefijo *${prefijo}*`, `📚 ${total}`].filter(Boolean).join('  ·  '),
     `🌐 ${ENLACES.datos.replace('https://', '')}`,
     `${t.item} Prueba: *${consejo}*`,
-    `📖 Toca *Leer más* ▾ para ver todos los comandos`
+    `📖 Toca *Leer más* ▾ para ver los comandos`
   ].filter(x => x !== null && x !== false && x !== undefined).join('\n')
 }
 
@@ -107,6 +107,12 @@ export const LEER_MAS = '\u200e'.repeat(4001)
 export function bloqueCategoria({ clave, comandos, tema, prefijo }) {
   const lineas = [...comandos].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(h => `${ICONOS[h.nombre] || tema.iconos?.[clave] || tema.emojis.item} *${prefijo}${h.nombre}*\n> ${resumen(h.ayuda) || 'Sin descripción'}`)
   return [`╭──────〔 ${tema.iconos?.[clave] || tema.emojis.item} *${(titulos[clave] || clave).toUpperCase()}* · ${comandos.length} 〕──────╮`, '', lineas.join('\n\n'), '', '╰──────────────────────╯'].join('\n')
+}
+
+/** Todos los comandos juntos, de la A a la Z: nombre en negrita y descripción en cita (>). */
+export function listaComandos({ comandos, tema, prefijo }) {
+  return [...comandos].sort((a, b) => a.nombre.localeCompare(b.nombre))
+    .map(h => `${ICONOS[h.nombre] || tema.iconos?.[h.categoria] || tema.emojis.item} *${prefijo}${h.nombre}*\n> ${resumen(h.ayuda) || 'Sin descripción'}`).join('\n\n')
 }
 
 export default {
@@ -130,10 +136,10 @@ export default {
     // Una sola categoría: .menu stickers
     if (clave) return ctx.responder([bloque(clave), `💡 ${ctx.prefijo}menu para ver todo.`, firma()].join('\n\n'))
 
-    // Todo el menú en un solo mensaje: tarjeta y categorías a la vista, y todos los comandos tras "Leer más".
+    // Todo el menú en un solo mensaje: tarjeta a la vista y, tras "Leer más", solo los comandos (sin categorías), de la A a la Z.
     const aviso = pedido && !/^(todo|todos|completo|all)$/i.test(pedido) ? `🤔 No conozco la categoría «${String(pedido).slice(0, 20)}». Aquí está todo:\n\n` : ''
     const cabecera = menuCompacto({ tema, nombre: ctx.usuario.nombre || 'viajero', prefijo: ctx.prefijo, total: visibles.length, nombreBot: ctx.nombreBot, usuario: ctx.usuario })
-    const cuadro = cuadroCategorias({ claves, porCategoria, tema, prefijo: ctx.prefijo })
-    await ctx.responder([`${aviso}${cabecera}`, cuadro + (esChaty() ? '' : LEER_MAS), ...claves.map(bloque), `💡 ${ctx.prefijo}menu ${claves[0]} para ver solo una categoría.`, firma()].join('\n\n'))
+    const comandos = listaComandos({ comandos: visibles, tema, prefijo: ctx.prefijo })
+    await ctx.responder([`${aviso}${cabecera}${esChaty() ? '' : LEER_MAS}`, comandos, firma()].join('\n\n'))
   }
 }

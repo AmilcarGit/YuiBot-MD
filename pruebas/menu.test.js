@@ -26,3 +26,9 @@ test('cuadroCategorias lista cada categoría con su cantidad', async () => {
   const t = cuadroCategorias({ claves: ['juegos', 'grupo'], porCategoria: new Map([['juegos', [1, 2, 3]], ['grupo', [1]]]), tema: temaPara('navidad'), prefijo: '.' })
   assert.match(t, /Juegos · 3/); assert.match(t, /Grupo · 1/); assert.match(t, /\.menu <categoría>/)
 })
+
+test('listaComandos junta todos de la A a la Z, sin categorías', async () => {
+  const { listaComandos } = await import('../habilidades/general/menu.js')
+  const t = listaComandos({ comandos: [{ nombre: 'dado', categoria: 'juegos', ayuda: 'Tira un dado: .dado' }, { nombre: 'abrir', categoria: 'grupo', ayuda: 'Abre el grupo' }], tema: temaPara('navidad'), prefijo: '.' })
+  assert.ok(t.indexOf('*.abrir*') < t.indexOf('*.dado*')); assert.match(t, /\*\.dado\*\n> Tira un dado$/); assert.doesNotMatch(t, /CATEGOR|JUEGOS|GRUPO/)
+})
