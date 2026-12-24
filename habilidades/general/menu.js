@@ -3,7 +3,7 @@ import ajustes from '../../ajustes.js'
 import { listar } from '../../nucleo/cargador.js'
 import { caja, dice, firma, fuente, nieve, temaActivo } from '../../estilo/index.js'
 import { esChaty } from '../../nucleo/libreria.js'
-import { formato } from '../../nucleo/utiles.js'
+import { adjuntoDe, formato } from '../../nucleo/utiles.js'
 import { ZONA } from '../../estilo/temas.js'
 
 const titulos = {
@@ -86,8 +86,18 @@ export function menuCompacto({ tema, nombre, nombreBot = ajustes.nombre, prefijo
     [Number.isFinite(usuario.monedas) && `${t.dinero} ${formato(usuario.monedas)}`, usuario.racha && `${t.racha} Racha ${usuario.racha}`, `⚙️ Prefijo *${prefijo}*`, `📚 ${total}`].filter(Boolean).join('  ·  '),
     `🌐 ${ENLACES.datos.replace('https://', '')}`,
     `${t.item} Prueba: *${consejo}*`,
-    `📖 Toca *Leer más* para ver todos los comandos`
+    `📖 Abajo, la lista completa (toca *Leer más*)`
   ].filter(x => x !== null && x !== false && x !== undefined).join('\n')
+}
+
+/** Cuadro con las categorías y cuántos comandos tiene cada una. */
+export function cuadroCategorias({ claves, porCategoria, tema, prefijo }) {
+  return [
+    '┏━━ 📂 CATEGORÍAS ━━┓',
+    ...claves.map(c => `┃ ${tema.iconos?.[c] || tema.emojis.item} ${titulos[c] || c} · ${porCategoria.get(c).length}`),
+    '┗━━━━━━━━━━━━━━━━━━┛',
+    `💡 ${prefijo}menu <categoría> → solo esa`
+  ].join('\n')
 }
 
 /** WhatsApp pliega el texto largo con "Leer más" si antes hay muchos caracteres invisibles. */
@@ -120,10 +130,17 @@ export default {
     // Una sola categoría: .menu stickers
     if (clave) return ctx.responder([bloque(clave), `💡 ${ctx.prefijo}menu para ver todo.`].join('\n\n'))
 
-    // Todo en un mensaje: cabecera visible y, tras "Leer más", todas las categorías.
+    // Todo el menú: 1) video o foto con tu tarjeta y las categorías; 2) la lista completa tras "Leer más".
     const aviso = pedido && !/^(todo|todos|completo|all)$/i.test(pedido) ? `🤔 No conozco la categoría «${String(pedido).slice(0, 20)}». Aquí está todo:\n\n` : ''
     const cabecera = menuCompacto({ tema, nombre: ctx.usuario.nombre || 'viajero', prefijo: ctx.prefijo, total: visibles.length, nombreBot: ctx.nombreBot, usuario: ctx.usuario })
-    const categorias = claves.map(bloque)
-    await ctx.responder([aviso + cabecera + (esChaty() ? '\n' : LEER_MAS), nieve(), ...categorias, `💡 ${ctx.prefijo}menu categoría para ver solo una (ej.: ${ctx.prefijo}menu ${claves[0]}).`, firma()].join('\n\n'))
+    const tarjeta = `${aviso}${cabecera}\n\n${cuadroCategorias({ claves, porCategoria, tema, prefijo: ctx.prefijo })}`
+    const adjunto = esChaty() ? null : adjuntoDe(ajustes.menuMedia)
+    let conMedio = false
+    if (adjunto) {
+      try { await ctx.enviar({ ...adjunto, caption: tarjeta }, { quoted: m }); conMedio = true } catch (error) { console.error(`Menú con medio: ${error.message}`) }
+    }
+    const lista = [nieve(), ...claves.map(bloque), `💡 ${ctx.prefijo}menu ${claves[0]} para ver solo una categoría.`, firma()].join('\n\n')
+    // Sin video o foto, la tarjeta va en el mismo mensaje, encima del "Leer más".
+    await ctx.responder(`${conMedio ? '' : `${tarjeta}\n\n`}📖 *Lista completa de comandos* ▾${esChaty() ? '\n' : LEER_MAS}\n\n${lista}`)
   }
 }

@@ -9,7 +9,7 @@ test('la cabecera del menú es una tarjeta corta con los datos de quien lo pidi�
   const texto = menuCompacto({
     tema: temaPara('navidad'), nombre: 'Anali', prefijo: '.', total: 38, usuario: { nivel: 3, xp: 45, monedas: 1250, racha: 4 }, ahora: new Date('2026-11-27T10:56:00Z')
   })
-  assert.match(texto, /Anali/); assert.match(texto, /Prefijo \*\.\*/); assert.match(texto, /Buenas madrugadas|Buenos días|Buenas tardes|Buenas noches/); assert.match(texto, /Aprendiz/); assert.match(texto, /Prueba:/); assert.match(texto, /yuibot-datos\.vercel\.app\/yui/); assert.doesNotMatch(texto, /General 6/); assert.match(texto, /Nivel \*3\*/); assert.match(texto, /▰+▱+ \d+%/); assert.match(texto, /1[.,]250/); assert.match(texto, /Racha 4/); assert.doesNotMatch(texto, /cmd0/); assert.match(texto, /Toca \*Leer más\*/)
+  assert.match(texto, /Anali/); assert.match(texto, /Prefijo \*\.\*/); assert.match(texto, /Buenas madrugadas|Buenos días|Buenas tardes|Buenas noches/); assert.match(texto, /Aprendiz/); assert.match(texto, /Prueba:/); assert.match(texto, /yuibot-datos\.vercel\.app\/yui/); assert.doesNotMatch(texto, /General 6/); assert.match(texto, /Nivel \*3\*/); assert.match(texto, /▰+▱+ \d+%/); assert.match(texto, /1[.,]250/); assert.match(texto, /Racha 4/); assert.doesNotMatch(texto, /cmd0/); assert.match(texto, /Leer más/)
   assert.ok(texto.split('\n').length <= 12)
 })
 
@@ -19,4 +19,10 @@ test('el menú completo es un solo mensaje: cabecera, "Leer más" invisible y un
   const b = bloqueCategoria({ clave: 'juegos', comandos: [{ nombre: 'dado', ayuda: 'Tira un dado: .dado' }, { nombre: 'ahorcado', ayuda: 'Adivina la palabra' }], tema: temaPara('navidad'), prefijo: '.' })
   assert.match(b, /\.ahorcado › Adivina la palabra/); assert.match(b, /\.dado › Tira un dado/)
   assert.ok(b.indexOf('.ahorcado') < b.indexOf('.dado'))
+})
+
+test('cuadroCategorias lista cada categoría con su cantidad', async () => {
+  const { cuadroCategorias } = await import('../habilidades/general/menu.js')
+  const t = cuadroCategorias({ claves: ['juegos', 'grupo'], porCategoria: new Map([['juegos', [1, 2, 3]], ['grupo', [1]]]), tema: temaPara('navidad'), prefijo: '.' })
+  assert.match(t, /Juegos · 3/); assert.match(t, /Grupo · 1/); assert.match(t, /\.menu <categoría>/)
 })

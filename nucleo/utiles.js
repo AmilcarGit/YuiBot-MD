@@ -1,5 +1,7 @@
 // Código Oficial de YuiBot-MD.by AmilcarGit
 import readline from 'readline'
+import fs from 'fs'
+import path from 'path'
 
 export const dormir = ms => new Promise(resolver => setTimeout(resolver, ms))
 
@@ -45,4 +47,15 @@ export function extraerTexto(m) {
     idNativo ||
     ''
   ).trim()
+}
+
+/** Convierte un enlace o ruta (imagen, GIF o video) en el contenido que entiende sock.sendMessage; null si no hay. */
+export function adjuntoDe(medio) {
+  if (!medio) return null
+  const ref = /^https?:\/\//i.test(medio) ? medio : path.resolve(medio)
+  if (!/^https?:\/\//i.test(ref) && !fs.existsSync(ref)) return null
+  const ext = ref.split('?')[0].split('.').pop().toLowerCase()
+  if (['mp4', 'mov', 'webm', 'gif'].includes(ext)) return { video: { url: ref }, gifPlayback: true }
+  if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) return { image: { url: ref } }
+  return null
 }

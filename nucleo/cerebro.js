@@ -17,19 +17,10 @@ import { accionesDisponibles, habilidadDe } from './acciones.js'
 import { esperaDe, quitarEspera } from './esperas.js'
 import { esChaty } from './libreria.js'
 import { ganarXp } from './juego.js'
-import { extraerTexto, soloNumero } from './utiles.js'
+import { adjuntoDe, extraerTexto, soloNumero } from './utiles.js'
 import { dice, mal, ok } from '../estilo/index.js'
 
-/** Convierte un enlace o ruta (imagen, GIF o video) en el contenido que entiende sock.sendMessage; null si no hay. */
-export function adjuntoDe(medio) {
-  if (!medio) return null
-  const ref = /^https?:\/\//i.test(medio) ? medio : path.resolve(medio)
-  if (!/^https?:\/\//i.test(ref) && !fs.existsSync(ref)) return null
-  const ext = ref.split('?')[0].split('.').pop().toLowerCase()
-  if (['mp4', 'mov', 'webm', 'gif'].includes(ext)) return { video: { url: ref }, gifPlayback: true }
-  if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) return { image: { url: ref } }
-  return null
-}
+export { adjuntoDe }
 
 const cacheGrupos = new Map()
 
