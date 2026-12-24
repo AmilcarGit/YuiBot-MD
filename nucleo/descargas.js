@@ -7,6 +7,7 @@ import os from 'os'
 import path from 'path'
 import { AsyncLocalStorage } from 'async_hooks'
 import ajustes from '../ajustes.js'
+import { dixPedir, reiniciarDix } from './dix.js'
 import { cnvConvert, CNV_SERVERS, CNV_USER_AGENT } from './cnv.js'
 
 // Presupuesto de tiempo por comando (la web corre en funciones con límite de 60 s): ninguna petición puede pasarse de lo que queda.
@@ -19,6 +20,7 @@ const plazo = max => {
   return AbortSignal.timeout(Math.min(max, r - 500))
 }
 
+export { reiniciarDix }
 const pausa = ms => new Promise(r => setTimeout(r, ms))
 
 // Las APIs gratuitas fallan a ratos ("Error al consultar YouTube"): se intenta una segunda vez.
@@ -185,27 +187,11 @@ async function buscarZorvyn(consulta, limite) {
     .map(v => ({ url: v.url, titulo: v.title, duracion: v.timestamp || v.duration?.timestamp, canal: v.author?.name?.replace(/\s+/g, ' ').trim(), vistas: v.views, miniatura: v.thumbnail || v.image }))
 }
 
-/** Dix: sin cuota se salta una hora (401/402/403/429 o aviso de límite) para no gastar peticiones en vano. */
-let dixAgotadoHasta = 0
-export const reiniciarDix = () => { dixAgotadoHasta = 0 }
 const duracionDe = t => String(t || '').split(':').reduce((a, n) => a * 60 + Number(n || 0), 0)
 
 /** Búsqueda con Dix (/v1/sh/ytsearch): la que acierta con la canción. Mismo formato de salida que buscarYoutube. */
 async function buscarDix(consulta, limite) {
-  const { dix } = ajustes.descargas
-  if (!dix?.url || !dix.clave) throw new Error('dix sin configurar')
-  if (Date.now() < dixAgotadoHasta) throw new Error('Dix sin cuota')
-  const url = new URL('/v1/sh/ytsearch', dix.url)
-  for (const k of ['q', 'query']) url.searchParams.set(k, consulta)
-  for (const k of ['apikey', 'apiKey', 'key']) url.searchParams.set(k, dix.clave)
-  const r = await fetch(url, { headers: { 'x-api-key': dix.clave, authorization: `Bearer ${dix.clave}` }, signal: plazo(20000) })
-  const json = await r.json().catch(() => ({}))
-  const aviso = String(json?.message || json?.error || '')
-  if ([401, 402, 403, 429].includes(r.status) || /limit|quota|cuota|agotad|exhaust|expired|insufficient/i.test(aviso)) {
-    dixAgotadoHasta = Date.now() + 60 * 60 * 1000
-    throw new Error(`Dix ${r.status}: sin cuota`)
-  }
-  if (!r.ok || json?.success === false) throw new Error(`Dix ${r.status}`)
+  const json = await dixPedir('/v1/sh/ytsearch', { q: consulta, query: consulta })
   return (json?.data?.results || [])
     .filter(v => /^https?:\/\//.test(v.url || '') && v.duracion && duracionDe(v.duracion) > 0)
     .slice(0, limite)

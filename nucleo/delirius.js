@@ -3,6 +3,7 @@
 // Todas las respuestas pasan por `delirius()`, que valida el estado y da un error claro en español.
 
 import ajustes from '../ajustes.js'
+import { dixPedir } from './dix.js'
 
 const BASE = () => (process.env.DELIRIUS_URL || ajustes.apis.delirius.url).replace(/\/$/, '')
 
@@ -245,10 +246,17 @@ export async function soundcloudDl(enlace) {
 
 // ── Paquetes de stickers (Sticker.ly) ───────────────────────────────────────────────
 export const esEnlaceStickerly = t => /^https?:\/\/sticker\.ly\/s\/[A-Za-z0-9]+/i.test(String(t || '').trim())
-export async function buscarStickerly(consulta, limite = 10) {
+/** Paquetes de Sticker.ly: Dix primero (200 resultados, con filtro) y Delirius si falla o se agota su cuota.
+ *  `animado`: true = solo animados, false = solo fijos, undefined = todos. */
+export async function buscarStickerly(consulta, limite = 10, animado) {
+  const filtra = l => l.filter(x => x.url && !x.pago && (animado === undefined || x.animado === animado)).slice(0, limite)
+  try {
+    const json = await dixPedir('/v1/stickerly', { q: consulta, query: consulta }, { ms: 25000 })
+    const lista = filtra((json?.data?.packs || []).map(x => ({ nombre: String(x.name || '').trim(), autor: String(x.author || ''), cantidad: Number(x.stickerCount) || 0, animado: !!x.isAnimated, pago: !!x.isPaid, url: x.url, imagen: x.thumbnailUrl })))
+    if (lista.length) return lista
+  } catch (error) { console.error(`stickerly dix: ${error.message}`) }
   const d = await delirius('/search/stickerly', { query: consulta })
-  return (Array.isArray(d.data) ? d.data : []).filter(x => x.url && !x.isPaid).slice(0, limite)
-    .map(x => ({ nombre: String(x.name || '').trim(), autor: String(x.author || ''), cantidad: Number(x.sticker_count) || 0, animado: !!x.isAnimated, url: x.url, imagen: x.preview }))
+  return filtra((Array.isArray(d.data) ? d.data : []).map(x => ({ nombre: String(x.name || '').trim(), autor: String(x.author || ''), cantidad: Number(x.sticker_count) || 0, animado: !!x.isAnimated, pago: !!x.isPaid, url: x.url, imagen: x.preview })))
 }
 export async function packStickerly(enlace) {
   const d = await delirius('/download/stickerly', { url: enlace }, { ms: 40000 })

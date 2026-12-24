@@ -23,22 +23,29 @@ export default {
   nombre: 'stickerly',
   alias: ['paquete', 'stickerpack', 'packstickers', 'pack'],
   categoria: 'stickers',
-  ayuda: 'Descarga un paquete de stickers completo: .stickerly anime · .stickerly enlace de sticker.ly · .stickerly enlace 10',
+  ayuda: 'Busca paquetes de stickers: .stickerly gatos animados · .stickerly gatos fijos',
   async ejecutar(sock, m, ctx) {
-    const conNumero = /^\d{1,2}$/.test(ctx.args.at(-1) || '') && ctx.args.length > 1
-    const limite = conNumero ? Math.min(MAXIMO, Math.max(1, Number(ctx.args.at(-1)))) : MAXIMO
-    const consulta = (conNumero ? ctx.args.slice(0, -1) : ctx.args).join(' ').trim()
+    // Filtro opcional al final: animados / fijos. Luego, un número opcional (cuántos stickers mandar).
+    let args = [...ctx.args]
+    const conNumero = /^\d{1,2}$/.test(args.at(-1) || '') && args.length > 1
+    const limite = conNumero ? Math.min(MAXIMO, Math.max(1, Number(args.pop()))) : MAXIMO
+    const tipo = /^(animados?|gifs?|movimiento)$/i.test(args.at(-1) || '') ? true : /^(fijos?|estaticos?|estáticos?|normales)$/i.test(args.at(-1) || '') ? false : undefined
+    if (tipo !== undefined && args.length > 1) args.pop()
+    const consulta = args.join(' ').trim()
     if (!consulta) return ctx.responder(mal(`¿Qué paquete busco? ${ctx.prefijo}stickerly anime\nO pega un enlace de sticker.ly (con un número al final si quieres solo algunos).`))
 
     if (!esEnlaceStickerly(consulta)) {
       let lista
-      try { lista = await buscarStickerly(consulta) } catch (error) { console.error(`stickerly buscar: ${error.message}`); return ctx.responder(mal(`No pude buscar paquetes ahora mismo (•́︵•̀)\n🔎 ${motivo(error)}`)) }
-      if (!lista.length) return ctx.responder(mal(`No encontré paquetes con "${consulta.slice(0, 40)}".`))
+      try { lista = await buscarStickerly(consulta, 10, tipo) } catch (error) { console.error(`stickerly buscar: ${error.message}`); return ctx.responder(mal(`No pude buscar paquetes ahora mismo (•́︵•̀)\n🔎 ${motivo(error)}`)) }
+      if (!lista.length) return ctx.responder(mal(`No encontré paquetes ${tipo === true ? 'animados ' : tipo === false ? 'fijos ' : ''}con "${consulta.slice(0, 40)}".`))
       const linea = x => `${x.animado ? '✨' : '🖼️'} ${x.cantidad} stickers · ${x.autor}`.slice(0, 72)
       if (!ctx.botonesActivos) return ctx.responder(caja(`Paquetes: ${consulta}`, lista.map((x, i) => `${i + 1}. ${x.nombre}\n   ${linea(x)}\n   ${ctx.prefijo}stickerly ${x.url}`)))
       return conBotones(ctx, `🧩 Paquetes de "${consulta.slice(0, 30)}"\n\n👇 Elige uno y te lo mando completo`, [{
         texto: '🧩 Elegir paquete',
-        secciones: [{ titulo: 'Sticker.ly', filas: lista.map(x => ({ titulo: x.nombre.slice(0, 24) || 'Paquete', descripcion: linea(x), cmd: `stickerly ${x.url}` })) }]
+        secciones: [
+          { titulo: 'Sticker.ly', filas: lista.map(x => ({ titulo: x.nombre.slice(0, 24) || 'Paquete', descripcion: linea(x), cmd: `stickerly ${x.url}` })) },
+          { titulo: 'Filtrar', filas: [{ titulo: '✨ Solo animados', descripcion: consulta.slice(0, 40), cmd: `stickerly ${consulta} animados` }, { titulo: '🖼️ Solo fijos', descripcion: consulta.slice(0, 40), cmd: `stickerly ${consulta} fijos` }] }
+        ]
       }], { media: lista[0].imagen, enLinea: true })
     }
 

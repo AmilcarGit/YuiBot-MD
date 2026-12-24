@@ -33,3 +33,34 @@ test('si Dix falla o no tiene cuota, usa las demás; sin cuota no vuelve a gasta
     assert.ok(urls.length)
   } finally { globalThis.fetch = real; ajustes.descargas.zorvyn.url = zor; reiniciarDix() }
 })
+
+test('stickerly: Dix filtra animados/fijos y sin paquetes de pago; si falla usa Delirius', async () => {
+  const { buscarStickerly } = await import('../nucleo/delirius.js')
+  const real = globalThis.fetch; reiniciarDix()
+  const pack = (name, isAnimated, isPaid = false) => ({ name, author: 'a', stickerCount: 9, isAnimated, isPaid, thumbnailUrl: 'https://t', url: `https://sticker.ly/s/${name}` })
+  const urls = []
+  globalThis.fetch = async u => { u = String(u); urls.push(u); return u.includes('dixhub') ? { ok: true, status: 200, json: async () => ({ success: true, data: { packs: [pack('A', false), pack('B', true), pack('C', true, true), pack('D', true)] } }) } : { ok: true, status: 200, json: async () => ({ data: [{ name: 'Del', url: 'https://sticker.ly/s/Del', isAnimated: false }] }) } }
+  try {
+    assert.deepEqual((await buscarStickerly('gatitos', 10, true)).map(x => x.nombre), ['B', 'D'])
+    assert.deepEqual((await buscarStickerly('gatitos', 10, false)).map(x => x.nombre), ['A'])
+    assert.equal((await buscarStickerly('gatitos', 10))[0].cantidad, 9)
+    assert.match(urls[0], /dixhub\.one\/v1\/stickerly\?/)
+    reiniciarDix()
+    globalThis.fetch = async u => String(u).includes('dixhub') ? { ok: false, status: 500, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ data: [{ name: 'Del', url: 'https://sticker.ly/s/Del', isAnimated: false }] }) }
+    const err = console.error; console.error = () => {}
+    try { assert.equal((await buscarStickerly('gatitos', 10))[0].nombre, 'Del') } finally { console.error = err }
+  } finally { globalThis.fetch = real; reiniciarDix() }
+})
+
+test('.stickerly gatitos animados pide solo animados y ofrece filtros', async () => {
+  const { default: stickerly } = await import('../habilidades/stickers/stickerly.js')
+  const real = globalThis.fetch; reiniciarDix()
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: { packs: [{ name: 'A', author: 'x', stickerCount: 3, isAnimated: false, url: 'https://sticker.ly/s/A' }, { name: 'B', author: 'x', stickerCount: 3, isAnimated: true, url: 'https://sticker.ly/s/B' }] } }) })
+  const bot = []; const ctx = { numero: 'n', prefijo: '.', args: ['gatitos', 'animados'], usuario: {}, responder: async () => {}, enviar: async () => {}, botones: async (t, l) => bot.push(l), botonesActivos: true }
+  try {
+    await stickerly.ejecutar({}, {}, ctx)
+    const secs = bot[0][0].secciones
+    assert.deepEqual(secs[0].filas.map(f => f.cmd), ['stickerly https://sticker.ly/s/B'])
+    assert.equal(secs[1].filas[1].cmd, 'stickerly gatitos fijos')
+  } finally { globalThis.fetch = real; reiniciarDix() }
+})
