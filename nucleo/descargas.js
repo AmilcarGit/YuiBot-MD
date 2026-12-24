@@ -185,6 +185,33 @@ async function buscarZorvyn(consulta, limite) {
     .map(v => ({ url: v.url, titulo: v.title, duracion: v.timestamp || v.duration?.timestamp, canal: v.author?.name?.replace(/\s+/g, ' ').trim(), vistas: v.views, miniatura: v.thumbnail || v.image }))
 }
 
+/** Dix: sin cuota se salta una hora (401/402/403/429 o aviso de límite) para no gastar peticiones en vano. */
+let dixAgotadoHasta = 0
+export const reiniciarDix = () => { dixAgotadoHasta = 0 }
+const duracionDe = t => String(t || '').split(':').reduce((a, n) => a * 60 + Number(n || 0), 0)
+
+/** Búsqueda con Dix (/v1/sh/ytsearch): la que acierta con la canción. Mismo formato de salida que buscarYoutube. */
+async function buscarDix(consulta, limite) {
+  const { dix } = ajustes.descargas
+  if (!dix?.url || !dix.clave) throw new Error('dix sin configurar')
+  if (Date.now() < dixAgotadoHasta) throw new Error('Dix sin cuota')
+  const url = new URL('/v1/sh/ytsearch', dix.url)
+  for (const k of ['q', 'query']) url.searchParams.set(k, consulta)
+  for (const k of ['apikey', 'apiKey', 'key']) url.searchParams.set(k, dix.clave)
+  const r = await fetch(url, { headers: { 'x-api-key': dix.clave, authorization: `Bearer ${dix.clave}` }, signal: plazo(20000) })
+  const json = await r.json().catch(() => ({}))
+  const aviso = String(json?.message || json?.error || '')
+  if ([401, 402, 403, 429].includes(r.status) || /limit|quota|cuota|agotad|exhaust|expired|insufficient/i.test(aviso)) {
+    dixAgotadoHasta = Date.now() + 60 * 60 * 1000
+    throw new Error(`Dix ${r.status}: sin cuota`)
+  }
+  if (!r.ok || json?.success === false) throw new Error(`Dix ${r.status}`)
+  return (json?.data?.results || [])
+    .filter(v => /^https?:\/\//.test(v.url || '') && v.duracion && duracionDe(v.duracion) > 0)
+    .slice(0, limite)
+    .map(v => ({ url: v.url, titulo: v.titulo, duracion: v.duracion, canal: String(v.canal || '').trim(), vistas: v.vistas, miniatura: v.miniatura }))
+}
+
 /** Búsqueda con YOSOYO (sin cuota diaria). Mismo formato de salida que buscarYoutube. */
 async function buscarYosoyo(consulta, limite) {
   const { yosoyo } = ajustes.descargas
@@ -205,10 +232,10 @@ async function buscarNexora(consulta, limite) {
     .map(v => ({ url: v.url, titulo: v.title, duracion: v.duration, canal: v.author?.name, vistas: v.views, miniatura: v.thumbnail || v.image }))
 }
 
-/** Busca videos en YouTube: primero YuiApi (oficial) y, si falla o no trae nada, YOSOYO y Nexora. */
+/** Busca videos en YouTube: primero Dix (acierta mejor) y, si falla, se acaba su cuota o no trae nada, YuiApi, Zorvyn, YOSOYO y Nexora. */
 export async function buscarYoutube(consulta, limite = 6) {
   let ultimo
-  for (const buscar of [buscarYuiapi, buscarZorvyn, buscarYosoyo, buscarNexora]) {
+  for (const buscar of [buscarDix, buscarYuiapi, buscarZorvyn, buscarYosoyo, buscarNexora]) {
     try {
       const lista = await buscar(consulta, limite)
       if (lista.length) return lista

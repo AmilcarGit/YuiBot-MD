@@ -11,6 +11,7 @@ const con = async (cuerpo, fn, ok) => {
   try { return await fn() } finally { globalThis.fetch = original }
 }
 
+ajustes.descargas.dix.url = '' // Dix tiene su prueba en dix.test.js
 ajustes.descargas.zorvyn.url = '' // estos tests cuentan las peticiones de cada proveedor; Zorvyn tiene el suyo en zorvyn.test.js
 
 test('busca en YouTube con la apikey y devuelve datos limpios', async () => {
