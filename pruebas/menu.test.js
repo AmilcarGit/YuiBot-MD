@@ -17,7 +17,7 @@ test('el menú completo es un solo mensaje: cabecera, "Leer más" invisible y un
   const { LEER_MAS, bloqueCategoria } = await import('../habilidades/general/menu.js')
   assert.equal(LEER_MAS.length, 4001); assert.match(LEER_MAS, /^\u200e+$/)
   const b = bloqueCategoria({ clave: 'juegos', comandos: [{ nombre: 'dado', ayuda: 'Tira un dado: .dado' }, { nombre: 'ahorcado', ayuda: 'Adivina la palabra' }], tema: temaPara('navidad'), prefijo: '.' })
-  assert.match(b, /\.ahorcado › Adivina la palabra/); assert.match(b, /\.dado › Tira un dado/)
+  assert.match(b, /\*\.ahorcado\*\n> Adivina la palabra/); assert.match(b, /\*\.dado\*\n> Tira un dado/); assert.match(b, /JUEGOS\* · 2/)
   assert.ok(b.indexOf('.ahorcado') < b.indexOf('.dado'))
 })
 

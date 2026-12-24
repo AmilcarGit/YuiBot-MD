@@ -3,7 +3,7 @@ import ajustes from '../../ajustes.js'
 import { listar } from '../../nucleo/cargador.js'
 import { caja, dice, firma, fuente, nieve, temaActivo } from '../../estilo/index.js'
 import { esChaty } from '../../nucleo/libreria.js'
-import { adjuntoDe, formato } from '../../nucleo/utiles.js'
+import { formato } from '../../nucleo/utiles.js'
 import { ZONA } from '../../estilo/temas.js'
 
 const titulos = {
@@ -29,7 +29,7 @@ export const ICONOS = {
   sorteo: '🎟️', todos: '📣', hidetag: '👻', kick: '🚪', promote: '⬆️', demote: '⬇️', antienlaces: '🔗', antifalsos: '🛡️', bienvenida: '👋', serbot: '🤖', mibot: '📡', detenerbot: '🛑', cupos: '🎟️', quitarbot: '🗑️', prefijo: '⚙️', letra: '🎼', anime: '🎌', brat: '💚', attp: '🌈', ship: '💘', verdadoreto: '🔮', nombrebot: '🏷️', subbots: '🤖', datos: '📊', reiniciar: '♻️', update: '🆕', warn: '⚠️', unwarn: '💚', advertencias: '📋', maxwarn: '🎚️', paquete: '📦', harem: '🎴', vender: '💱', intercambiar: '🔄', aceptar: '🤝', tema: '🎨', web: '🌍', ia: '🤖', noticias: '📰', apk: '📲', mediafire: '📁', modoadmin: '🔒', abrir: '🔓', cerrar: '🔐', link: '🔗', resetlink: '♻️', setname: '✏️', setdesc: '📝', admins: '👑', chiste: '😄', dato: '💡', vip: '⭐', darvip: '🌟', quitarvip: '🔓', minar: '⛏️', cofre: '📦', mayormenor: '🃏', ahorcado: '🪢', numero: '🎯', gachadiario: '🎡', topgacha: '🏅', autoadmin: '👑', getcanal: '📺', revisar: '🩺', pokemon: '🎒', pokedex: '📖'
 }
 /** Resumen corto para el desplegable: lo que va antes de los dos puntos (sin el ejemplo de uso). */
-export const resumen = ayuda => String(ayuda || '').split(/:\s/)[0].replace(/\s+\.\w+.*$/, '').trim()
+export const resumen = ayuda => String(ayuda || '').split(/:\s/)[0].replace(/\s+\.\w+.*$/, '').replace(/\s*[·|\-–]\s*$/, '').trim()
 
 /** Barra de progreso hacia el siguiente nivel (nivel = √(xp/10) + 1, igual que en nucleo/juego.js). */
 function progreso(xp, nivel, largo = 8) {
@@ -86,7 +86,7 @@ export function menuCompacto({ tema, nombre, nombreBot = ajustes.nombre, prefijo
     [Number.isFinite(usuario.monedas) && `${t.dinero} ${formato(usuario.monedas)}`, usuario.racha && `${t.racha} Racha ${usuario.racha}`, `⚙️ Prefijo *${prefijo}*`, `📚 ${total}`].filter(Boolean).join('  ·  '),
     `🌐 ${ENLACES.datos.replace('https://', '')}`,
     `${t.item} Prueba: *${consejo}*`,
-    `📖 Abajo, la lista completa (toca *Leer más*)`
+    `📖 Toca *Leer más* ▾ para ver todos los comandos`
   ].filter(x => x !== null && x !== false && x !== undefined).join('\n')
 }
 
@@ -103,10 +103,10 @@ export function cuadroCategorias({ claves, porCategoria, tema, prefijo }) {
 /** WhatsApp pliega el texto largo con "Leer más" si antes hay muchos caracteres invisibles. */
 export const LEER_MAS = '\u200e'.repeat(4001)
 
-/** Un bloque por categoría: título y un comando por línea con lo que hace. */
+/** Un bloque por categoría: título en negrita y, por comando, su nombre en negrita con la descripción en cita (>). */
 export function bloqueCategoria({ clave, comandos, tema, prefijo }) {
-  const lineas = [...comandos].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(h => `${ICONOS[h.nombre] || tema.iconos?.[clave] || tema.emojis.item} ${prefijo}${h.nombre} › ${resumen(h.ayuda)}`)
-  return caja(titulos[clave] || clave, lineas, { emoji: tema.iconos?.[clave] || tema.emojis.item })
+  const lineas = [...comandos].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(h => `${ICONOS[h.nombre] || tema.iconos?.[clave] || tema.emojis.item} *${prefijo}${h.nombre}*\n> ${resumen(h.ayuda) || 'Sin descripción'}`)
+  return [`╭──────〔 ${tema.iconos?.[clave] || tema.emojis.item} *${(titulos[clave] || clave).toUpperCase()}* · ${comandos.length} 〕──────╮`, '', lineas.join('\n\n'), '', '╰──────────────────────╯'].join('\n')
 }
 
 export default {
@@ -128,19 +128,12 @@ export default {
     const bloque = c => bloqueCategoria({ clave: c, comandos: porCategoria.get(c), tema, prefijo: ctx.prefijo })
 
     // Una sola categoría: .menu stickers
-    if (clave) return ctx.responder([bloque(clave), `💡 ${ctx.prefijo}menu para ver todo.`].join('\n\n'))
+    if (clave) return ctx.responder([bloque(clave), `💡 ${ctx.prefijo}menu para ver todo.`, firma()].join('\n\n'))
 
-    // Todo el menú: 1) video o foto con tu tarjeta y las categorías; 2) la lista completa tras "Leer más".
+    // Todo el menú en un solo mensaje: tarjeta y categorías a la vista, y todos los comandos tras "Leer más".
     const aviso = pedido && !/^(todo|todos|completo|all)$/i.test(pedido) ? `🤔 No conozco la categoría «${String(pedido).slice(0, 20)}». Aquí está todo:\n\n` : ''
     const cabecera = menuCompacto({ tema, nombre: ctx.usuario.nombre || 'viajero', prefijo: ctx.prefijo, total: visibles.length, nombreBot: ctx.nombreBot, usuario: ctx.usuario })
-    const tarjeta = `${aviso}${cabecera}\n\n${cuadroCategorias({ claves, porCategoria, tema, prefijo: ctx.prefijo })}`
-    const adjunto = esChaty() ? null : adjuntoDe(ajustes.menuMedia)
-    let conMedio = false
-    if (adjunto) {
-      try { await ctx.enviar({ ...adjunto, caption: tarjeta }, { quoted: m }); conMedio = true } catch (error) { console.error(`Menú con medio: ${error.message}`) }
-    }
-    const lista = [nieve(), ...claves.map(bloque), `💡 ${ctx.prefijo}menu ${claves[0]} para ver solo una categoría.`, firma()].join('\n\n')
-    // Sin video o foto, la tarjeta va en el mismo mensaje, encima del "Leer más".
-    await ctx.responder(`${conMedio ? '' : `${tarjeta}\n\n`}📖 *Lista completa de comandos* ▾${esChaty() ? '\n' : LEER_MAS}\n\n${lista}`)
+    const cuadro = cuadroCategorias({ claves, porCategoria, tema, prefijo: ctx.prefijo })
+    await ctx.responder([`${aviso}${cabecera}`, cuadro + (esChaty() ? '' : LEER_MAS), ...claves.map(bloque), `💡 ${ctx.prefijo}menu ${claves[0]} para ver solo una categoría.`, firma()].join('\n\n'))
   }
 }
