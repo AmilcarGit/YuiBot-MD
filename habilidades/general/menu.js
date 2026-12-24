@@ -2,7 +2,7 @@
 import ajustes from '../../ajustes.js'
 import { listar } from '../../nucleo/cargador.js'
 import { caja, dice, firma, fuente, nieve, temaActivo } from '../../estilo/index.js'
-import { conBotones } from '../../nucleo/botones.js'
+import { esChaty } from '../../nucleo/libreria.js'
 import { formato } from '../../nucleo/utiles.js'
 import { ZONA } from '../../estilo/temas.js'
 
@@ -68,33 +68,7 @@ export function resolverCategoria(texto, claves) {
   return parecidas.length === 1 ? parecidas[0] : null
 }
 
-/** Primer nivel: un solo desplegable con las categorías (caben todas, WhatsApp admite 10 filas por sección). */
-export function desplegableCategorias({ claves, porCategoria, tema }) {
-  return {
-    texto: '📂 Categorías',
-    secciones: [{
-      titulo: 'Elige una categoría',
-      filas: claves.map(c => ({
-        titulo: `${tema.iconos?.[c] || tema.emojis.item} ${titulos[c] || c}`,
-        descripcion: `${porCategoria.get(c).length} comandos · ${DESCRIPCION[c] || ''}`.trim(),
-        cmd: `menu ${c}`
-      }))
-    }]
-  }
-}
-
-/** Segundo nivel: los comandos de una categoría (partidos de 10 en 10, que es lo que admite WhatsApp). */
-export function desplegableComandos({ clave, comandos, tema, prefijo }) {
-  const filas = [...comandos].sort((a, b) => a.nombre.localeCompare(b.nombre))
-    .map(h => ({ titulo: `${ICONOS[h.nombre] || tema.iconos?.[clave] || tema.emojis.item} ${prefijo}${h.nombre}`, descripcion: resumen(h.ayuda), cmd: h.nombre }))
-  const partes = Math.ceil(filas.length / 10)
-  return {
-    texto: '📜 Comandos',
-    secciones: Array.from({ length: partes }, (_, i) => ({ titulo: `${titulos[clave] || clave}${partes > 1 ? ` ${i + 1}/${partes}` : ` · ${filas.length}`}`, filas: filas.slice(i * 10, i * 10 + 10) }))
-  }
-}
-
-/** Menú principal con botones: corto, con tus datos; las categorías van en el desplegable. */
+/** Cabecera del menú: corta, con tus datos. Lo demás va debajo del "Leer más". */
 export function menuCompacto({ tema, nombre, nombreBot = ajustes.nombre, prefijo, total, usuario = {}, ahora = new Date(), zona = ZONA }) {
   const t = tema.emojis
   const n = Number.isFinite(usuario.nivel) ? usuario.nivel : null
@@ -112,15 +86,24 @@ export function menuCompacto({ tema, nombre, nombreBot = ajustes.nombre, prefijo
     [Number.isFinite(usuario.monedas) && `${t.dinero} ${formato(usuario.monedas)}`, usuario.racha && `${t.racha} Racha ${usuario.racha}`, `⚙️ Prefijo *${prefijo}*`, `📚 ${total}`].filter(Boolean).join('  ·  '),
     `🌐 ${ENLACES.datos.replace('https://', '')}`,
     `${t.item} Prueba: *${consejo}*`,
-    '👇 Toca *📂 Categorías*'
+    `📖 Toca *Leer más* para ver todos los comandos`
   ].filter(x => x !== null && x !== false && x !== undefined).join('\n')
+}
+
+/** WhatsApp pliega el texto largo con "Leer más" si antes hay muchos caracteres invisibles. */
+export const LEER_MAS = '\u200e'.repeat(4001)
+
+/** Un bloque por categoría: título y un comando por línea con lo que hace. */
+export function bloqueCategoria({ clave, comandos, tema, prefijo }) {
+  const lineas = [...comandos].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(h => `${ICONOS[h.nombre] || tema.iconos?.[clave] || tema.emojis.item} ${prefijo}${h.nombre} › ${resumen(h.ayuda)}`)
+  return caja(titulos[clave] || clave, lineas, { emoji: tema.iconos?.[clave] || tema.emojis.item })
 }
 
 export default {
   nombre: 'menu',
   alias: ['grimorio', 'ayuda'],
   categoria: 'general',
-  ayuda: 'Menú por categorías: menu · menu stickers · menu todo',
+  ayuda: 'Menú completo en un mensaje · menu stickers: solo una categoría',
   async ejecutar(sock, m, ctx) {
     const tema = temaActivo()
     const visibles = listar().filter(h => (!h.soloDueno || ctx.esDueno) && !(h.soloPrincipal && ctx.esSubbot))
@@ -131,34 +114,16 @@ export default {
     }
     const claves = [...porCategoria.keys()].sort((a, b) => posicion(a) - posicion(b))
     const pedido = ctx.args[0]
-    const todo = /^(todo|todos|completo|all)$/i.test(pedido || '')
     const clave = resolverCategoria(pedido, claves)
-    const icono = c => tema.iconos?.[c] || tema.emojis.item
-    const aviso = pedido && !todo && !clave ? `🤔 No conozco la categoría «${String(pedido).slice(0, 20)}». Estas son las que hay:\n\n` : ''
+    const bloque = c => bloqueCategoria({ clave: c, comandos: porCategoria.get(c), tema, prefijo: ctx.prefijo })
 
-    // Segundo nivel: una categoría.
-    if (clave) {
-      const lista = porCategoria.get(clave)
-      const texto = caja(titulos[clave] || clave, [`${lista.length} comandos · ${DESCRIPCION[clave] || ''}`, '', lista.map(h => h.nombre).sort().join(' · ')], { emoji: icono(clave) })
-      if (ctx.botonesActivos) return conBotones(ctx, `${texto}\n\n👇 Toca *📜 Comandos* y elige`, [desplegableComandos({ clave, comandos: lista, tema, prefijo: ctx.prefijo }), { texto: '⬅️ Menú', cmd: 'menu' }])
-      const ordenados = [...lista].sort((a, b) => a.nombre.localeCompare(b.nombre))
-      return ctx.responder([texto, '', ordenados.map(h => `${tema.emojis.item} ${ctx.prefijo}${h.nombre} › ${h.ayuda}`).join('\n'), `\n💡 ${ctx.prefijo}menu para volver.`].join('\n'))
-    }
+    // Una sola categoría: .menu stickers
+    if (clave) return ctx.responder([bloque(clave), `💡 ${ctx.prefijo}menu para ver todo.`].join('\n\n'))
 
-    // Todo en un solo texto (para quien lo quiera completo).
-    if (todo) {
-      const bloques = claves.map(c => caja(titulos[c] || c, porCategoria.get(c).sort((a, b) => a.nombre.localeCompare(b.nombre)).map(h => `${tema.emojis.item} ${ctx.prefijo}${h.nombre} › ${h.ayuda}`), { emoji: icono(c) }))
-      return ctx.responder([nieve(), ...bloques, firma()].join('\n\n'))
-    }
-
-    // Primer nivel: el menú principal.
-    if (ctx.botonesActivos) {
-      const texto = menuCompacto({ tema, nombre: ctx.usuario.nombre || 'viajero', prefijo: ctx.prefijo, total: visibles.length, nombreBot: ctx.nombreBot, usuario: ctx.usuario })
-      return conBotones(ctx, aviso + texto, [desplegableCategorias({ claves, porCategoria, tema }), { texto: '🌐 Copiar web', copiar: ENLACES.datos }], { media: ajustes.menuMedia })
-    }
-    await ctx.responder([nieve(), caja(ctx.nombreBot || ajustes.nombre, [
-      aviso.trim() || dice('saludo', { nombre: ctx.usuario.nombre || 'viajero' }), '',
-      ...claves.map(c => `${icono(c)} ${ctx.prefijo}menu ${c} › ${titulos[c] || c} (${porCategoria.get(c).length})`)
-    ]), `💡 ${ctx.prefijo}menu categoría para ver sus comandos · ${ctx.prefijo}menu todo para verlo todo.`, firma()].join('\n\n'))
+    // Todo en un mensaje: cabecera visible y, tras "Leer más", todas las categorías.
+    const aviso = pedido && !/^(todo|todos|completo|all)$/i.test(pedido) ? `🤔 No conozco la categoría «${String(pedido).slice(0, 20)}». Aquí está todo:\n\n` : ''
+    const cabecera = menuCompacto({ tema, nombre: ctx.usuario.nombre || 'viajero', prefijo: ctx.prefijo, total: visibles.length, nombreBot: ctx.nombreBot, usuario: ctx.usuario })
+    const categorias = claves.map(bloque)
+    await ctx.responder([aviso + cabecera + (esChaty() ? '\n' : LEER_MAS), nieve(), ...categorias, `💡 ${ctx.prefijo}menu categoría para ver solo una (ej.: ${ctx.prefijo}menu ${claves[0]}).`, firma()].join('\n\n'))
   }
 }

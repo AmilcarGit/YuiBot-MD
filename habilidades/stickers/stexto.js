@@ -40,7 +40,7 @@ export const guia = p => caja('Sticker de texto', [
 
 export default {
   nombre: 'stexto',
-  alias: ['textosticker', 'stickertexto', 'letras', 'palabra'],
+  alias: ['textosticker', 'stickertexto', 'palabra'],
   categoria: 'stickers',
   ayuda: 'Convierte una palabra o frase en sticker con estilo: .stexto neon rosa hola',
   async ejecutar(sock, m, ctx) {

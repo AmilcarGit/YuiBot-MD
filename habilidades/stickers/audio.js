@@ -138,7 +138,7 @@ async function conAudioPropio(sock, ctx, origen, op) {
 
 export default {
   nombre: 'audio',
-  alias: ['musica', 'bgm', 'sonidosticker'],
+  alias: ['bgm', 'sonidosticker'],
   categoria: 'stickers',
   ayuda: 'Ponle audio a un sticker: responde a uno con .audio y manda tu audio',
   async ejecutar(sock, m, ctx) {

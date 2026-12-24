@@ -11,7 +11,7 @@ const mencion = async (sock, ctx, conLista) => {
 
 export default {
   nombre: 'todos',
-  alias: ['tagall', 'invocar'],
+  alias: ['tagall'],
   categoria: 'grupo',
   soloGrupo: true,
   soloAdmin: true,

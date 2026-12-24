@@ -12,7 +12,7 @@ const solas = Object.keys(REACCIONES).filter(k => REACCIONES[k].solo)
 
 export default {
   nombre: 'reaccion',
-  alias: ['reacciones', 'gif', ...nombresReaccion()],
+  alias: ['reacciones', 'gif', ...nombresReaccion().filter(n => n !== 'kick')],
   categoria: 'herramientas',
   ayuda: 'GIFs de anime para reaccionar: .abrazo @alguien · .beso · .caricia · .bailar · .llorar · .reaccion (menú)',
   async ejecutar(sock, m, ctx) {

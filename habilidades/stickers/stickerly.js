@@ -21,7 +21,7 @@ export async function prepararSticker(url, pack, solicitante) {
 
 export default {
   nombre: 'stickerly',
-  alias: ['paquete', 'stickerpack', 'packstickers', 'pack'],
+  alias: ['stickerpack', 'packstickers', 'pack'],
   categoria: 'stickers',
   ayuda: 'Busca paquetes de stickers: .stickerly gatos animados · .stickerly gatos fijos',
   async ejecutar(sock, m, ctx) {
