@@ -12,7 +12,6 @@ import { aBotonesWa, textoAlterno } from './botones.js'
 import { vigilar } from './guardia.js'
 import { esSubbot, nombreDe, prefijosDe } from './subbots.js'
 import { decidirResponsable } from './responsable.js'
-import { charlaLibre } from './charla.js'
 import { accionesDisponibles, habilidadDe } from './acciones.js'
 import { esperaDe, quitarEspera } from './esperas.js'
 import { esChaty } from './libreria.js'
@@ -21,6 +20,9 @@ import { adjuntoDe, extraerTexto, soloNumero } from './utiles.js'
 import { dice, mal, ok } from '../estilo/index.js'
 
 export { adjuntoDe }
+
+/** Únicos comandos que se atienden por privado a quien no es el dueño. */
+export const PRIVADO_PERMITIDO = new Set(['serbot'])
 
 const cacheGrupos = new Map()
 
@@ -203,18 +205,14 @@ async function atender(sock, m) {
   }
 
   const prefijo = prefijosDe(sock).find(p => texto.startsWith(p))
-  if (!prefijo) {
-    // Chat privado sin comando: responde la IA (tras aceptar sus términos y reglas).
-    if (!grupo && !propio && !ctx.esSubbot && texto.trim()) {
-      ctx.prefijo = prefijosDe(sock)[0] || '.'
-      await charlaLibre(ctx).catch(error => console.error(`charla: ${error.message}`))
-    }
-    return
-  }
+  // Chats privados: el bot no conversa (sin IA) y solo atiende .serbot; el dueño lo usa todo.
+  const privadoCerrado = !grupo && !esDueno && !esChaty()
+  if (!prefijo) return
 
   const [nombre, ...args] = texto.slice(prefijo.length).trim().split(/\s+/)
   const habilidad = habilidades.get((nombre || '').toLowerCase())
   if (!habilidad) return
+  if (privadoCerrado && !PRIVADO_PERMITIDO.has(habilidad.nombre)) return
 
   ctx.prefijo = prefijo
   await ejecutarHabilidad(ctx, habilidad, args)
